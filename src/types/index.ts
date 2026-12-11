@@ -1,0 +1,185 @@
+// Core domain types for Nexo Harness
+
+export type ProviderType = "cli" | "api" | "local" | "gateway";
+export type AuthMethod =
+  | "browser_oauth"
+  | "api_key"
+  | "google_oauth"
+  | "none"
+  | "token"
+  | "basic";
+export type AuthStatus =
+  | "connected"
+  | "disconnected"
+  | "expired"
+  | "error"
+  | "pending";
+export type SessionStatus = "idle" | "running" | "streaming" | "error" | "completed";
+export type AgentRole =
+  | "architect"
+  | "developer"
+  | "reviewer"
+  | "debugger"
+  | "researcher"
+  | "security"
+  | "qa"
+  | "devops"
+  | "designer"
+  | "documentation";
+
+export interface Provider {
+  id: string;
+  name: string;
+  displayName: string;
+  providerType: ProviderType;
+  authMethod: AuthMethod;
+  endpoint?: string;
+  isEnabled: boolean;
+  isDefault: boolean;
+  capabilities: ProviderCapabilities;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProviderCapabilities {
+  streaming: boolean;
+  toolUse: boolean;
+  fileAttachments: boolean;
+  contextManagement: boolean;
+  sessionResume: boolean;
+  modelDiscovery: boolean;
+  usageReporting: boolean;
+  cancellation: boolean;
+  vision: boolean;
+  thinking: boolean;
+}
+
+export interface Account {
+  id: string;
+  providerId: string;
+  displayName: string;
+  email?: string;
+  planType?: string;
+  authStatus: AuthStatus;
+  lastVerifiedAt?: string;
+  lastActivityAt?: string;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Model {
+  id: string;
+  name: string;
+  providerId: string;
+  contextWindow?: number;
+  maxOutput?: number;
+  capabilities: Partial<ProviderCapabilities>;
+  pricing?: {
+    inputPer1kTokens?: number;
+    outputPer1kTokens?: number;
+    currency: string;
+  };
+  isAvailable: boolean;
+}
+
+export interface Session {
+  id: string;
+  accountId?: string;
+  providerId: string;
+  modelId?: string;
+  title?: string;
+  workspacePath?: string;
+  status: SessionStatus;
+  tokenInput: number;
+  tokenOutput: number;
+  tokenCacheRead: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Message {
+  id: string;
+  sessionId: string;
+  role: "user" | "assistant" | "tool" | "system";
+  content: string;
+  modelId?: string;
+  tokenInput?: number;
+  tokenOutput?: number;
+  durationMs?: number;
+  metadata?: MessageMetadata;
+  createdAt: string;
+}
+
+export interface MessageMetadata {
+  thinking?: string;
+  toolCalls?: ToolCall[];
+  stopReason?: string;
+}
+
+export interface ToolCall {
+  id: string;
+  name: string;
+  input: Record<string, unknown>;
+  output?: string;
+  status: "pending" | "running" | "success" | "error";
+  durationMs?: number;
+}
+
+export interface Workspace {
+  id: string;
+  name: string;
+  path: string;
+  description?: string;
+  isActive: boolean;
+  lastOpenedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DetectedProvider {
+  id: string;
+  name: string;
+  providerType: string;
+  detected: boolean;
+  version?: string;
+  path?: string;
+  configPath?: string;
+  authMethod: string;
+  notes?: string;
+}
+
+export interface SystemInfo {
+  os: string;
+  arch: string;
+  version: string;
+  hostname: string;
+}
+
+export interface ToolStatus {
+  name: string;
+  available: boolean;
+  version?: string;
+  path?: string;
+}
+
+export interface ProviderStatus {
+  id: string;
+  reachable: boolean;
+  latencyMs?: number;
+  error?: string;
+}
+
+// Navigation
+export type NavSection =
+  | "home"
+  | "workspace"
+  | "agents"
+  | "accounts"
+  | "extensions"
+  | "context"
+  | "intelligence"
+  | "tasks"
+  | "mcp"
+  | "analytics"
+  | "settings";
