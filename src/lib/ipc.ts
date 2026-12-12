@@ -128,13 +128,22 @@ export const ipc = {
   },
 
   auth: {
-    /** False until the Clerk app ids are set in the build. */
-    configured: () => invoke<boolean>("auth_configured"),
-    restore: () => invoke<AuthResult>("auth_restore"),
-    /** Opens the browser and resolves once the user finishes (or 5 min pass). */
-    signIn: () => invoke<AuthResult>("auth_sign_in"),
+    /** Restores the Keychain session, if any. */
+    restore: () => invoke<AuthStep>("auth_restore"),
+    emailSignIn: (email: string, password: string) =>
+      invoke<AuthStep>("auth_email_sign_in", { email, password }),
+    /** Creates the account and emails a verification code (needsCode). */
+    emailSignUp: (email: string, password: string, name?: string) =>
+      invoke<AuthStep>("auth_email_sign_up", { email, password, name }),
+    /** Emails a password-reset code (needsCode). */
+    resetStart: (email: string) => invoke<AuthStep>("auth_reset_start", { email }),
+    /** Finishes sign-up verification, or password reset when newPassword is given. */
+    verifyCode: (code: string, newPassword?: string) =>
+      invoke<AuthStep>("auth_verify_code", { code, newPassword }),
+    resendCode: () => invoke<AuthStep>("auth_resend_code"),
+    /** GitHub / Google / Microsoft in the macOS secure sign-in sheet. */
+    oauth: (provider: "github" | "google" | "microsoft") => invoke<AuthStep>("auth_oauth", { provider }),
     signOut: () => invoke<boolean>("auth_sign_out"),
-    cancel: () => invoke<void>("auth_cancel"),
   },
 
   window: {
@@ -159,8 +168,9 @@ export interface McpServer {
   editable: boolean;
 }
 
-export interface AuthResult {
+export interface AuthStep {
   user: AuthUser | null;
+  needsCode: boolean;
   error: string | null;
 }
 

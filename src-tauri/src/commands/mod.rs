@@ -8,3 +8,4 @@ pub mod updater;
 pub mod window;
 pub mod connections;
 pub mod auth;
+pub mod web_auth;
