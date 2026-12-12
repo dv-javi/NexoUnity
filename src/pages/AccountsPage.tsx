@@ -35,7 +35,7 @@ export function AccountsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["account", accountId] }),
   });
   // undefined = closed, null = provider picker, ConnectionDef = that connection
-  const [connecting, setConnecting] = useState<ConnectionDef | null | undefined>(undefined);
+  const [connecting, setConnecting] = useState<ConnectionDef | ProviderOrg | null | undefined>(undefined);
 
   const { data: detected = [], isLoading } = useQuery({
     queryKey: ["providers", "detected"],
@@ -196,7 +196,7 @@ function ProviderCard({
 }: {
   org: ProviderOrg;
   detectedMap: Record<string, DetectedProvider>;
-  onConnect: (c: ConnectionDef) => void;
+  onConnect: (c: ConnectionDef | ProviderOrg) => void;
   mine: boolean;
   onToggleMine?: () => void;
 }) {
@@ -266,7 +266,7 @@ function ProviderCard({
             </span>
           ) : (
             <button
-              onClick={() => onConnect(org.connections[0])}
+              onClick={() => onConnect(org)}
               className="text-xs px-2.5 py-1 rounded transition-colors text-muted hover:text-chrome hover:bg-white/[0.04]"
               style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)" }}
             >
@@ -395,7 +395,7 @@ const LOCAL_STATUS_ID: Record<string, string> = { ollama: "ollama", "omni-route"
 function ConnectDialog({
   target, detectedMap, onPick, onClose,
 }: {
-  target: ConnectionDef | null | undefined;
+  target: ConnectionDef | ProviderOrg | null | undefined;
   detectedMap: Record<string, DetectedProvider>;
   onPick: (c: ConnectionDef) => void;
   onClose: () => void;
@@ -410,7 +410,7 @@ function ConnectDialog({
         >
           <div className="flex items-center justify-between mb-4">
             <Dialog.Title className="text-sm font-medium text-platinum">
-              {target ? target.label : "Conectar proveedor"}
+              {target ? ("connections" in target ? `Conectar ${target.displayName}` : target.label) : "Conectar proveedor"}
             </Dialog.Title>
             <Dialog.Close className="text-muted hover:text-chrome" aria-label="Cerrar">
               <X size={13} />
@@ -433,6 +433,21 @@ function ConnectDialog({
                 </button>
               ))}
             </div>
+          ) : target && "connections" in target ? (
+            <div className="flex flex-col">
+              {target.connections.map((c, i) => (
+                <div key={c.id}>
+                  {i > 0 && (
+                    <div className="flex items-center gap-3 my-4">
+                      <div className="flex-1 h-px bg-white/[0.08]" />
+                      <span className="text-2xs text-muted">o con {c.label}</span>
+                      <div className="flex-1 h-px bg-white/[0.08]" />
+                    </div>
+                  )}
+                  <ConnectBody conn={c} detected={detectedMap[c.id]} onDone={onClose} />
+                </div>
+              ))}
+            </div>
           ) : target ? (
             <ConnectBody key={target.id} conn={target} detected={detectedMap[target.id]} onDone={onClose} />
           ) : null}
@@ -453,10 +468,13 @@ function ConnectBody({
   const [key, setKey] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const isConnected = detected?.detected ?? false;
+  const isCli = conn.type === "cli" || conn.type === "oauth";
+  const installed = isCli ? !!detected?.path : true;
   const refresh = () => qc.invalidateQueries({ queryKey: ["providers"] });
 
   const action = useMutation({
-    mutationFn: async (kind: "save" | "remove" | "login" | "check") => {
+    mutationFn: async (kind: "save" | "remove" | "login" | "check" | "signin") => {
+      if (kind === "signin") return ipc.providers.connectOpenRouter();
       if (kind === "save") return ipc.providers.connectApiKey(conn.id, key);
       if (kind === "remove") return ipc.providers.disconnect(conn.id);
       if (kind === "login") return ipc.providers.openCliLogin(conn.id);
@@ -467,11 +485,11 @@ function ConnectBody({
       setKey("");
       if (!r.ok) return setMessage({ ok: false, text: r.error ?? "Error desconocido" });
       refresh();
-      if (kind === "save" || kind === "remove") return onDone();
+      if (kind === "save" || kind === "remove" || kind === "signin") return onDone();
       setMessage({
         ok: true,
         text: kind === "login"
-          ? "Terminal abierta. Completa el login allí y pulsa Refresh."
+          ? "Se abrió Terminal: inicia sesión con tu cuenta en el navegador que aparece y pulsa Refresh."
           : "Servidor local encontrado.",
       });
     },
@@ -486,14 +504,28 @@ function ConnectBody({
   return (
     <div className="flex flex-col gap-3">
       <p className="text-xs text-muted leading-relaxed">
-        {conn.type === "api_key" && "La clave se comprueba con el proveedor y se guarda solo en el Llavero de macOS."}
-        {conn.type === "cli" && (isConnected
-          ? `Instalado${detected?.version ? ` (${detected.version})` : ""}. Abre la terminal para iniciar sesión con tu cuenta.`
-          : "No está instalado. Instálalo en Terminal y pulsa Refresh:")}
+        {conn.type === "api_key" && !conn.signIn && "La clave se comprueba con el proveedor y se guarda solo en el Llavero de macOS."}
+        {isCli && (!installed
+          ? "Para iniciar sesión con tu cuenta, primero instala la herramienta oficial en Terminal y pulsa Refresh:"
+          : isConnected
+            ? "Sesión iniciada con tu cuenta (OAuth). Puedes volver a iniciar sesión con otra."
+            : "Inicia sesión con tu cuenta (OAuth). Se usa tu plan, sin API key.")}
+        {conn.signIn && "Inicia sesión con tu cuenta y autoriza a Nexo Unity; la clave se crea sola y se guarda en el Llavero."}
         {conn.type === "local" && "Nexo comprueba si el servidor local está en marcha."}
       </p>
 
-      {conn.type === "cli" && !isConnected && (
+      {conn.signIn && (
+        <button
+          className="h-9 rounded text-xs flex items-center justify-center gap-1.5 disabled:opacity-40"
+          style={{ background: "#F2F2F2", color: "#000" }}
+          disabled={busy}
+          onClick={() => action.mutate("signin")}
+        >
+          {busy && <Loader2 size={11} className="animate-spin" />} Iniciar sesión con OpenRouter
+        </button>
+      )}
+      {conn.signIn && <p className="text-2xs text-muted text-center">o pega una API key</p>}
+      {isCli && !installed && (
         <code className="block font-mono text-2xs px-3 py-2 rounded text-chrome select-all" style={{ background: "#050505", border: "1px solid rgba(255,255,255,0.06)" }}>
           {conn.instructions}
         </code>
@@ -530,9 +562,9 @@ function ConnectBody({
             {busy && <Loader2 size={11} className="animate-spin" />} Verificar y guardar
           </button>
         )}
-        {conn.type === "cli" && isConnected && (
+        {isCli && installed && (
           <button className={btn} style={primary} disabled={busy} onClick={() => action.mutate("login")}>
-            <Terminal size={11} /> Abrir login en Terminal
+            <Terminal size={11} /> Iniciar sesión con tu cuenta
           </button>
         )}
         {conn.type === "local" && (

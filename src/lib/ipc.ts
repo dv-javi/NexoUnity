@@ -91,6 +91,8 @@ export const ipc = {
       invoke<ConnectResult>("disconnect_provider", { providerId }),
     /** Provider ids with a stored key (never the keys themselves). */
     connectedKeys: () => invoke<string[]>("list_connected_keys"),
+    /** OpenRouter sign-in in the secure sheet; the issued key goes to the Keychain. */
+    connectOpenRouter: () => invoke<ConnectResult>("connect_openrouter_oauth"),
     openCliLogin: (providerId: string) =>
       invoke<ConnectResult>("open_cli_login", { providerId }),
   },

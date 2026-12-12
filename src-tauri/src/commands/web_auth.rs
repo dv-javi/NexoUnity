@@ -15,6 +15,15 @@ pub async fn authenticate(app: &tauri::AppHandle, url: &str, scheme: &str) -> an
     }
 }
 
+/// Closes the sign-in sheet, for flows whose redirect lands on a loopback server instead of
+/// the app's URL scheme (the sheet cannot intercept http:// redirects).
+pub fn close(app: &tauri::AppHandle) {
+    #[cfg(target_os = "macos")]
+    let _ = app.run_on_main_thread(|| mac::cancel_active());
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
+
 #[cfg(target_os = "macos")]
 mod mac {
     use block2::RcBlock;
@@ -66,6 +75,14 @@ mod mac {
     thread_local! {
         // The session and its anchor must outlive `start()`; released when it completes.
         static ACTIVE: RefCell<Option<(Retained<ASWebAuthenticationSession>, Retained<Anchor>)>> = const { RefCell::new(None) };
+    }
+
+    pub fn cancel_active() {
+        // Take it out first: cancel() calls the completion handler, which also touches ACTIVE.
+        let active = ACTIVE.with(|a| a.borrow_mut().take());
+        if let Some((session, _anchor)) = &active {
+            unsafe { session.cancel() };
+        }
     }
 
     fn reply(tx: &Reply, outcome: Outcome) {

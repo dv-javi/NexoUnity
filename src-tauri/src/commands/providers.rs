@@ -107,6 +107,10 @@ async fn detect_ollama() -> DetectedProvider {
     }
 }
 
+fn home_file(rel: &str) -> bool {
+    std::env::var("HOME").map(|h| std::path::Path::new(&h).join(rel).exists()).unwrap_or(false)
+}
+
 fn detect_codex() -> DetectedProvider {
     let which = Command::new("which").arg("codex").output();
     let path = which
@@ -119,7 +123,7 @@ fn detect_codex() -> DetectedProvider {
         id: "codex".to_string(),
         name: "OpenAI Codex CLI".to_string(),
         provider_type: "cli".to_string(),
-        detected: path.is_some(),
+        detected: path.is_some() && home_file(".codex/auth.json"),
         version: None,
         path,
         config_path: None,
@@ -140,7 +144,7 @@ fn detect_gemini_cli() -> DetectedProvider {
         id: "gemini-cli".to_string(),
         name: "Google Gemini CLI".to_string(),
         provider_type: "cli".to_string(),
-        detected: path.is_some(),
+        detected: path.is_some() && home_file(".gemini/oauth_creds.json"),
         version: None,
         path,
         config_path: None,

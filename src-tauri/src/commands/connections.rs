@@ -95,6 +95,104 @@ pub async fn connect_api_key(app: tauri::AppHandle, provider_id: String, key: St
     ConnectResult { ok: true, error: None }
 }
 
+// ── OpenRouter OAuth (PKCE): the user signs in and approves; OpenRouter returns an API key ──
+
+const LOOPBACK_PAGE: &str = "<!doctype html><meta charset=utf-8><title>Nexo Unity</title>\
+<body style=\"background:#000;color:#e6e6e6;font:15px -apple-system,sans-serif;display:grid;place-items:center;height:100vh;margin:0\">\
+<b>Conectado. Ya puedes volver a Nexo Unity.</b>";
+
+fn pkce_pair() -> (String, String) {
+    use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+    use rand::RngCore;
+    use sha2::{Digest, Sha256};
+    let mut bytes = [0u8; 48];
+    rand::thread_rng().fill_bytes(&mut bytes);
+    let verifier = URL_SAFE_NO_PAD.encode(bytes);
+    let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
+    (verifier, challenge)
+}
+
+/// Pulls `code` out of the loopback request path, checking `state`.
+fn parse_callback(path: &str, state: &str) -> anyhow::Result<String> {
+    let url = reqwest::Url::parse(&format!("http://localhost{path}"))?;
+    let q: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
+    if q.get("state").map(String::as_str) != Some(state) {
+        anyhow::bail!("Respuesta de inicio de sesión no válida");
+    }
+    q.get("code").cloned().ok_or_else(|| anyhow::anyhow!("OpenRouter no devolvió autorización"))
+}
+
+async fn wait_for_code(listener: tokio::net::TcpListener, state: &str) -> anyhow::Result<String> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    loop {
+        let (mut sock, _) = listener.accept().await?;
+        let mut buf = vec![0u8; 8192];
+        let n = sock.read(&mut buf).await.unwrap_or(0);
+        let req = String::from_utf8_lossy(&buf[..n]);
+        let path = req.split_whitespace().nth(1).unwrap_or("/").to_string();
+        if !path.starts_with("/callback") {
+            let _ = sock.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await;
+            continue;
+        }
+        let resp = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{LOOPBACK_PAGE}",
+            LOOPBACK_PAGE.len()
+        );
+        let _ = sock.write_all(resp.as_bytes()).await;
+        return parse_callback(&path, state);
+    }
+}
+
+async fn openrouter_key(app: &tauri::AppHandle) -> anyhow::Result<Option<String>> {
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await?;
+    let port = listener.local_addr()?.port();
+    let (verifier, challenge) = pkce_pair();
+    let state = pkce_pair().0;
+    let mut url = reqwest::Url::parse("https://openrouter.ai/auth")?;
+    url.query_pairs_mut()
+        // 127.0.0.1, not localhost: the listener is IPv4-only and localhost may resolve to ::1.
+        .append_pair("callback_url", &format!("http://127.0.0.1:{port}/callback"))
+        .append_pair("code_challenge", &challenge)
+        .append_pair("code_challenge_method", "S256")
+        .append_pair("key_label", "Nexo Unity")
+        .append_pair("state", &state);
+
+    let code = tokio::select! {
+        code = wait_for_code(listener, &state) => { super::web_auth::close(app); code? }
+        sheet = super::web_auth::authenticate(app, url.as_str(), super::auth::CALLBACK_SCHEME) => {
+            sheet?; // the sheet only ends on its own if the user closed it
+            return Ok(None);
+        }
+        _ = tokio::time::sleep(std::time::Duration::from_secs(600)) => {
+            super::web_auth::close(app);
+            anyhow::bail!("Se agotó el tiempo para iniciar sesión");
+        }
+    };
+
+    let resp = reqwest::Client::new()
+        .post("https://openrouter.ai/api/v1/auth/keys")
+        .json(&serde_json::json!({ "code": code, "code_verifier": verifier, "code_challenge_method": "S256" }))
+        .send()
+        .await?;
+    if !resp.status().is_success() {
+        anyhow::bail!("OpenRouter rechazó la autorización ({})", resp.status());
+    }
+    let body: serde_json::Value = resp.json().await?;
+    let key = body["key"].as_str().ok_or_else(|| anyhow::anyhow!("OpenRouter no devolvió una clave"))?;
+    Ok(Some(key.to_string()))
+}
+
+/// Signs in to OpenRouter in the secure sheet and stores the issued key like a pasted one.
+#[tauri::command]
+pub async fn connect_openrouter_oauth(app: tauri::AppHandle) -> ConnectResult {
+    tracing::info!("connect_openrouter_oauth");
+    match openrouter_key(&app).await {
+        Ok(Some(key)) => connect_api_key(app, "openrouter".into(), key).await,
+        Ok(None) => fail("Inicio de sesión cancelado"),
+        Err(e) => fail(e.to_string()),
+    }
+}
+
 #[tauri::command]
 pub async fn disconnect_provider(app: tauri::AppHandle, provider_id: String) -> ConnectResult {
     if let Ok(e) = Entry::new(SERVICE, &format!("provider:{provider_id}")) {
@@ -176,7 +274,18 @@ pub fn fix_path_env() {
 
 #[cfg(test)]
 mod tests {
-    use super::api_spec;
+    use super::{api_spec, parse_callback, pkce_pair};
+
+    #[test]
+    fn pkce_and_callback() {
+        use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+        use sha2::{Digest, Sha256};
+        let (v, c) = pkce_pair();
+        assert_eq!(c, URL_SAFE_NO_PAD.encode(Sha256::digest(v.as_bytes())));
+        assert_eq!(parse_callback("/callback?code=abc&state=s1", "s1").unwrap(), "abc");
+        assert!(parse_callback("/callback?code=abc&state=evil", "s1").is_err());
+        assert!(parse_callback("/callback?state=s1", "s1").is_err());
+    }
 
     #[test]
     fn every_api_provider_has_a_spec() {

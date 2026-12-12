@@ -18,33 +18,36 @@ export interface ConnectionDef {
   type: "oauth" | "api_key" | "cli" | "local";
   icon: React.ReactNode;
   instructions: string;
+  /** API-key connection whose key can also be issued by signing in (OAuth). */
+  signIn?: boolean;
 }
 
 export const PROVIDER_ORGS: ProviderOrg[] = [
   {
     id: "anthropic", organization: "Anthropic", displayName: "Anthropic", category: "cloud",
     connections: [
-      { id: "claude-code",   label: "Claude Code",   type: "cli",     icon: <Terminal size={11} />, instructions: "npm install -g @anthropic-ai/claude-code" },
+      { id: "claude-code",   label: "Cuenta de Claude", type: "oauth", icon: <Terminal size={11} />, instructions: "npm install -g @anthropic-ai/claude-code" },
       { id: "anthropic-api", label: "Anthropic API", type: "api_key", icon: <Key size={11} />,      instructions: "Get key at console.anthropic.com" },
     ],
   },
   {
     id: "openai", organization: "OpenAI", displayName: "OpenAI", category: "cloud",
     connections: [
+      { id: "codex", label: "Cuenta de ChatGPT", type: "oauth", icon: <Terminal size={11} />, instructions: "npm install -g @openai/codex" },
       { id: "openai-api", label: "OpenAI API", type: "api_key", icon: <Key size={11} />, instructions: "Get key at platform.openai.com" },
     ],
   },
   {
     id: "google", organization: "Google", displayName: "Google", category: "cloud",
     connections: [
-      { id: "gemini-api", label: "Gemini API", type: "api_key", icon: <Key size={11} />,      instructions: "Get key at aistudio.google.com/apikey" },
-      { id: "gemini-cli", label: "Gemini CLI", type: "cli",     icon: <Terminal size={11} />, instructions: "npm install -g @google/gemini-cli" },
+      { id: "gemini-cli", label: "Cuenta de Google", type: "oauth",   icon: <Terminal size={11} />, instructions: "npm install -g @google/gemini-cli" },
+      { id: "gemini-api", label: "Gemini API",       type: "api_key", icon: <Key size={11} />,      instructions: "Get key at aistudio.google.com/apikey" },
     ],
   },
   {
     id: "openrouter", organization: "OpenRouter", displayName: "OpenRouter", category: "gateway",
     connections: [
-      { id: "openrouter", label: "OpenRouter API", type: "api_key", icon: <Globe size={11} />, instructions: "Get key at openrouter.ai" },
+      { id: "openrouter", label: "Cuenta de OpenRouter", type: "api_key", signIn: true, icon: <Globe size={11} />, instructions: "Get key at openrouter.ai" },
     ],
   },
   {
