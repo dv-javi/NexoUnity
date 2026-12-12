@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { PanelLeft, PanelLeftClose } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useAppStore } from "@/stores/app";
+import { useAppStore, getActiveModule } from "@/stores/app";
 import type { NavSection } from "@/types";
 
 const SECTION_TITLES: Record<NavSection, string> = {
@@ -10,7 +10,7 @@ const SECTION_TITLES: Record<NavSection, string> = {
   workspace:    "Workspace",
   sessions:     "Sessions",
   agents:       "Agents",
-  accounts:     "Accounts",
+  accounts:     "Provider Network",
   extensions:   "Extensions",
   context:      "Context Engine",
   intelligence: "Model Routing",
@@ -21,9 +21,10 @@ const SECTION_TITLES: Record<NavSection, string> = {
 };
 
 export function NativeTitleBar() {
-  const { activeSection, sidebarCollapsed, setSidebarCollapsed } = useAppStore();
+  const { activeSection, contextPanelOpen, setContextPanelOpen } = useAppStore();
+  const activeModule = getActiveModule(activeSection);
+  const panelToggleVisible = activeModule !== "home";
 
-  // Programmatic drag — fires on the div itself, skips buttons and interactive children.
   const handleMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 0 || e.detail > 1) return;
     const el = e.target as HTMLElement;
@@ -44,34 +45,36 @@ export function NativeTitleBar() {
         data-no-drag
         className="relative z-10 flex items-center gap-1.5 flex-shrink-0 pl-[var(--traffic-light-offset)]"
       >
-        <button
-          className={cn(
-            "ml-2 w-7 h-7 flex items-center justify-center rounded",
-            "text-white/30 hover:text-white/60 hover:bg-white/[0.06] transition-colors duration-100"
-          )}
-          onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-        >
-          {sidebarCollapsed ? <PanelLeft size={13} /> : <PanelLeftClose size={13} />}
-        </button>
+        {panelToggleVisible && (
+          <button
+            className={cn(
+              "ml-2 w-7 h-7 flex items-center justify-center rounded",
+              "text-white/30 hover:text-white/60 hover:bg-white/[0.06] transition-colors duration-100"
+            )}
+            onClick={() => setContextPanelOpen(!contextPanelOpen)}
+          >
+            {contextPanelOpen ? <PanelLeftClose size={13} /> : <PanelLeft size={13} />}
+          </button>
+        )}
 
-        <div className="ml-1 flex items-center gap-1.5">
+        <div className={cn("flex items-center gap-1.5", !panelToggleVisible && "ml-2")}>
           <span
             className="font-display text-2xs font-semibold leading-none"
             style={{ letterSpacing: "0.14em", color: "rgba(199,199,199,0.5)" }}
           >
             NEXO
           </span>
-          <div className="w-px h-2.5" style={{ background: "rgba(120,36,216,0.4)" }} />
+          <div className="w-px h-2.5" style={{ background: "rgba(255,255,255,0.12)" }} />
           <span
             className="font-mono text-2xs leading-none"
-            style={{ letterSpacing: "0.1em", color: "rgba(120,36,216,0.45)" }}
+            style={{ letterSpacing: "0.1em", color: "rgba(199,199,199,0.3)" }}
           >
             HRN
           </span>
         </div>
       </div>
 
-      {/* ── Center — section title (pointer-events-none, never blocks drag) ── */}
+      {/* ── Center — section title ── */}
       {title && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none">
           <span className="text-xs text-white/22 tracking-[0.06em]">{title}</span>
@@ -83,18 +86,18 @@ export function NativeTitleBar() {
         data-no-drag
         className="relative z-10 flex items-center gap-2.5 pr-4 ml-auto flex-shrink-0"
       >
-        <TasksIndicator />
+        <SystemStatus />
         <UserAvatar />
       </div>
     </div>
   );
 }
 
-function TasksIndicator() {
+function SystemStatus() {
   return (
     <div
       className="w-1.5 h-1.5 rounded-full"
-      style={{ background: "rgba(120,36,216,0.4)" }}
+      style={{ background: "rgba(255,255,255,0.15)" }}
       aria-hidden
     />
   );

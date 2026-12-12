@@ -72,9 +72,9 @@ export function PlaceholderPage({ section }: { section: NavSection }) {
         <span
           className="font-mono text-2xs px-2 py-1 rounded"
           style={{
-            background: "rgba(120,36,216,0.08)",
-            border: "1px solid rgba(120,36,216,0.2)",
-            color: "rgba(120,36,216,0.7)",
+            background: "rgba(255,255,255,0.05)",
+            border: "1px solid rgba(255,255,255,0.1)",
+            color: "rgba(255,255,255,0.4)",
           }}
         >
           {phase.toUpperCase()}
@@ -84,11 +84,10 @@ export function PlaceholderPage({ section }: { section: NavSection }) {
       {/* Content */}
       <div className="flex-1 flex items-center justify-center p-6">
         <div className="flex flex-col items-center gap-6 max-w-sm text-center">
-          {/* Module identifier */}
           <div
             className="font-mono text-6xl font-bold select-none"
             style={{
-              color: "rgba(120,36,216,0.08)",
+              color: "rgba(255,255,255,0.04)",
               letterSpacing: "-0.02em",
               lineHeight: 1,
             }}
@@ -96,7 +95,6 @@ export function PlaceholderPage({ section }: { section: NavSection }) {
             {moduleId}
           </div>
 
-          {/* Status badge */}
           <div
             className="flex items-center gap-2 px-3 py-1.5 rounded-full"
             style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}
@@ -110,11 +108,10 @@ export function PlaceholderPage({ section }: { section: NavSection }) {
             <p className="text-sm text-muted leading-relaxed">{description}</p>
           </div>
 
-          {/* Industrial decoration */}
           <div className="flex items-center gap-2 w-full">
-            <div className="flex-1 h-px" style={{ background: "rgba(120,36,216,0.2)" }} />
+            <div className="flex-1 h-px" style={{ background: "rgba(255,255,255,0.06)" }} />
             <span className="label-industrial">NEXO HARNESS</span>
-            <div className="flex-1 h-px" style={{ background: "rgba(120,36,216,0.2)" }} />
+            <div className="flex-1 h-px" style={{ background: "rgba(255,255,255,0.06)" }} />
           </div>
         </div>
       </div>

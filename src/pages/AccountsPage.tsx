@@ -20,7 +20,6 @@ interface ProviderOrg {
   organization: string;
   displayName: string;
   category: ProviderCategory;
-  color: string;              // Brand accent color
   connections: ConnectionDef[];
 }
 
@@ -34,102 +33,62 @@ interface ConnectionDef {
 
 const PROVIDER_ORGS: ProviderOrg[] = [
   {
-    id: "anthropic",
-    organization: "Anthropic",
-    displayName: "Anthropic",
-    category: "cloud",
-    color: "#CC785C",
+    id: "anthropic", organization: "Anthropic", displayName: "Anthropic", category: "cloud",
     connections: [
-      { id: "claude-code", label: "Claude Code", type: "cli", icon: <Terminal size={11} />, instructions: "Run `claude` in terminal to authenticate" },
-      { id: "anthropic-api", label: "Anthropic API", type: "api_key", icon: <Key size={11} />, instructions: "Get key at console.anthropic.com" },
+      { id: "claude-code",   label: "Claude Code",   type: "cli",     icon: <Terminal size={11} />, instructions: "Run `claude` in terminal to authenticate" },
+      { id: "anthropic-api", label: "Anthropic API", type: "api_key", icon: <Key size={11} />,      instructions: "Get key at console.anthropic.com" },
     ],
   },
   {
-    id: "openai",
-    organization: "OpenAI",
-    displayName: "OpenAI",
-    category: "cloud",
-    color: "#74AA9C",
+    id: "openai", organization: "OpenAI", displayName: "OpenAI", category: "cloud",
     connections: [
       { id: "openai-api", label: "OpenAI API", type: "api_key", icon: <Key size={11} />, instructions: "Get key at platform.openai.com" },
     ],
   },
   {
-    id: "google",
-    organization: "Google",
-    displayName: "Google",
-    category: "cloud",
-    color: "#4285F4",
+    id: "google", organization: "Google", displayName: "Google", category: "cloud",
     connections: [
       { id: "gemini-cli", label: "Gemini CLI", type: "cli", icon: <Terminal size={11} />, instructions: "Install Gemini CLI and run `gemini auth login`" },
     ],
   },
   {
-    id: "openrouter",
-    organization: "OpenRouter",
-    displayName: "OpenRouter",
-    category: "gateway",
-    color: "#8B8FA8",
+    id: "openrouter", organization: "OpenRouter", displayName: "OpenRouter", category: "gateway",
     connections: [
       { id: "openrouter", label: "OpenRouter API", type: "api_key", icon: <Globe size={11} />, instructions: "Get key at openrouter.ai" },
     ],
   },
   {
-    id: "deepseek",
-    organization: "DeepSeek",
-    displayName: "DeepSeek",
-    category: "cloud",
-    color: "#5B9BD5",
+    id: "deepseek", organization: "DeepSeek", displayName: "DeepSeek", category: "cloud",
     connections: [
       { id: "deepseek-api", label: "DeepSeek API", type: "api_key", icon: <Key size={11} />, instructions: "Get key at platform.deepseek.com" },
     ],
   },
   {
-    id: "xai",
-    organization: "xAI",
-    displayName: "xAI / Grok",
-    category: "cloud",
-    color: "#E0E0E0",
+    id: "xai", organization: "xAI", displayName: "xAI / Grok", category: "cloud",
     connections: [
       { id: "xai-api", label: "xAI API", type: "api_key", icon: <Key size={11} />, instructions: "Get key at console.x.ai" },
     ],
   },
   {
-    id: "groq",
-    organization: "Groq",
-    displayName: "Groq",
-    category: "cloud",
-    color: "#F55036",
+    id: "groq", organization: "Groq", displayName: "Groq", category: "cloud",
     connections: [
       { id: "groq-api", label: "Groq API", type: "api_key", icon: <Key size={11} />, instructions: "Get key at console.groq.com" },
     ],
   },
   {
-    id: "mistral",
-    organization: "Mistral AI",
-    displayName: "Mistral",
-    category: "cloud",
-    color: "#FF7000",
+    id: "mistral", organization: "Mistral AI", displayName: "Mistral", category: "cloud",
     connections: [
       { id: "mistral-api", label: "Mistral API", type: "api_key", icon: <Key size={11} />, instructions: "Get key at console.mistral.ai" },
     ],
   },
   {
-    id: "ollama",
-    organization: "Ollama",
-    displayName: "Ollama",
-    category: "local",
-    color: "#7824D8",
+    id: "ollama", organization: "Ollama", displayName: "Ollama", category: "local",
     connections: [
       { id: "ollama", label: "Ollama Local", type: "local", icon: <Server size={11} />, instructions: "Install from ollama.ai and run `ollama serve`" },
     ],
   },
   {
-    id: "omni-route",
-    organization: "OmniRoute",
-    displayName: "OmniRoute",
-    category: "gateway",
-    color: "#8B8FA8",
+    id: "omni-route", organization: "OmniRoute", displayName: "OmniRoute", category: "gateway",
     connections: [
       { id: "omni-route", label: "Local Gateway", type: "local", icon: <Server size={11} />, instructions: "Start OmniRoute server locally" },
     ],
@@ -187,9 +146,7 @@ export function AccountsPage() {
           {isLoading ? (
             <span className="label-industrial" style={{ color: "rgba(234,179,8,0.7)" }}>SCANNING…</span>
           ) : (
-            <span className="label-industrial" style={{ color: "rgba(120,36,216,0.7)" }}>
-              {connectedCount} CONNECTED
-            </span>
+            <span className="label-industrial">{connectedCount} CONNECTED</span>
           )}
         </div>
         <div className="flex items-center gap-2">
@@ -203,12 +160,8 @@ export function AccountsPage() {
             Refresh
           </button>
           <button
-            className="flex items-center gap-1.5 h-7 px-2.5 rounded text-xs transition-colors"
-            style={{
-              background: "rgba(120,36,216,0.15)",
-              border: "1px solid rgba(120,36,216,0.3)",
-              color: "#C7C7C7",
-            }}
+            className="flex items-center gap-1.5 h-7 px-2.5 rounded text-xs transition-colors text-chrome hover:text-platinum hover:bg-white/[0.06]"
+            style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
           >
             <Plus size={11} />
             Add Account
@@ -221,7 +174,6 @@ export function AccountsPage() {
         className="flex-shrink-0 flex items-center gap-3 px-5 py-3"
         style={{ borderBottom: "1px solid rgba(255,255,255,0.04)" }}
       >
-        {/* Search */}
         <div className="relative flex-shrink-0">
           <Search size={11} className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted" />
           <input
@@ -234,7 +186,6 @@ export function AccountsPage() {
           />
         </div>
 
-        {/* Filter chips */}
         <div className="flex items-center gap-1.5">
           {(["all", "connected", "cloud", "local", "gateway"] as FilterTab[]).map((tab) => (
             <button
@@ -242,13 +193,11 @@ export function AccountsPage() {
               onClick={() => setFilter(tab)}
               className={cn(
                 "h-6 px-2.5 rounded text-2xs capitalize transition-all font-mono tracking-wide",
-                filter === tab
-                  ? "text-platinum"
-                  : "text-muted hover:text-chrome"
+                filter === tab ? "text-platinum" : "text-muted hover:text-chrome"
               )}
               style={{
-                background: filter === tab ? "rgba(120,36,216,0.15)" : "transparent",
-                border: filter === tab ? "1px solid rgba(120,36,216,0.3)" : "1px solid transparent",
+                background: filter === tab ? "rgba(255,255,255,0.08)" : "transparent",
+                border: filter === tab ? "1px solid rgba(255,255,255,0.15)" : "1px solid transparent",
               }}
             >
               {tab === "all" ? "ALL" : tab.toUpperCase()}
@@ -267,15 +216,11 @@ export function AccountsPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.03, duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
             >
-              <ProviderCard
-                org={org}
-                detectedMap={detectedMap}
-              />
+              <ProviderCard org={org} detectedMap={detectedMap} />
             </motion.div>
           ))}
         </div>
 
-        {/* Footer note */}
         <div className="mx-5 mb-5 px-4 py-3 rounded" style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.04)" }}>
           <p className="text-2xs text-muted leading-relaxed">
             <span className="text-chrome font-medium">Credential security —</span>{" "}
@@ -308,29 +253,26 @@ function ProviderCard({
       style={{
         background: "#080808",
         border: isAnyConnected
-          ? `1px solid rgba(${hexToRgb(org.color)}, 0.2)`
+          ? "1px solid rgba(255,255,255,0.14)"
           : "1px solid rgba(255,255,255,0.06)",
-        boxShadow: isAnyConnected ? `0 0 20px rgba(${hexToRgb(org.color)}, 0.05)` : "none",
       }}
     >
       {/* Card header */}
       <div className="flex items-center justify-between p-4">
         <div className="flex items-center gap-3 min-w-0 flex-1">
-          {/* Status dot */}
           <div
             className={cn("status-dot flex-shrink-0", isAnyConnected ? "status-dot-connected" : "status-dot-inactive")}
           />
 
-          {/* Provider info */}
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium text-platinum">{org.displayName}</span>
               <span
                 className="font-mono text-2xs px-1.5 py-px rounded"
                 style={{
-                  background: `rgba(${hexToRgb(org.color)}, 0.1)`,
-                  color: org.color,
-                  border: `1px solid rgba(${hexToRgb(org.color)}, 0.2)`,
+                  background: "rgba(255,255,255,0.05)",
+                  color: "#6B6B6B",
+                  border: "1px solid rgba(255,255,255,0.08)",
                 }}
               >
                 {categoryLabel}
@@ -342,7 +284,6 @@ function ProviderCard({
           </div>
         </div>
 
-        {/* Actions */}
         <div className="flex items-center gap-1.5 flex-shrink-0">
           {isAnyConnected ? (
             <span
@@ -357,12 +298,8 @@ function ProviderCard({
             </span>
           ) : (
             <button
-              className="text-xs px-2.5 py-1 rounded transition-colors"
-              style={{
-                background: `rgba(${hexToRgb(org.color)}, 0.12)`,
-                border: `1px solid rgba(${hexToRgb(org.color)}, 0.25)`,
-                color: "#C7C7C7",
-              }}
+              className="text-xs px-2.5 py-1 rounded transition-colors text-muted hover:text-chrome hover:bg-white/[0.04]"
+              style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)" }}
             >
               Connect
             </button>
@@ -418,11 +355,9 @@ function ProviderCard({
         </div>
       )}
 
-      {/* Bottom: connection type quick view */}
+      {/* Connection type quick view */}
       {!expanded && (
-        <div
-          className="flex items-center gap-2 px-4 pb-3"
-        >
+        <div className="flex items-center gap-2 px-4 pb-3">
           {org.connections.map((conn) => {
             const isDetected = detectedMap[conn.id]?.detected ?? false;
             return (
@@ -442,10 +377,7 @@ function ProviderCard({
 
 function ConnectionTypeBadge({ type }: { type: ConnectionDef["type"] }) {
   const labels: Record<ConnectionDef["type"], string> = {
-    oauth: "OAUTH",
-    api_key: "API KEY",
-    cli: "CLI",
-    local: "LOCAL",
+    oauth: "OAUTH", api_key: "API KEY", cli: "CLI", local: "LOCAL",
   };
   return (
     <span
@@ -483,12 +415,4 @@ function ConnectionStatus({ detected, type }: { detected: boolean; type: Connect
       Connect
     </button>
   );
-}
-
-function hexToRgb(hex: string): string {
-  const h = hex.replace("#", "");
-  const r = parseInt(h.substring(0, 2), 16);
-  const g = parseInt(h.substring(2, 4), 16);
-  const b = parseInt(h.substring(4, 6), 16);
-  return `${r},${g},${b}`;
 }

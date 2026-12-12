@@ -6,6 +6,20 @@ import type {
   ToolStatus,
 } from "@/types";
 
+export interface ModelInfo {
+  id: string;
+  name: string;
+  size_bytes: number | null;
+  provider_id: string;
+}
+
+export interface ProviderAuthStatus {
+  provider_id: string;
+  authenticated: boolean;
+  method: string;
+  detail: string | null;
+}
+
 // Typed wrappers around Tauri IPC commands
 
 export const ipc = {
@@ -28,6 +42,10 @@ export const ipc = {
     detect: () => invoke<DetectedProvider[]>("detect_providers"),
     getStatus: (providerId: string) =>
       invoke<ProviderStatus>("get_provider_status", { providerId }),
+    listModels: (providerId: string, endpoint?: string) =>
+      invoke<ModelInfo[]>("list_provider_models", { providerId, endpoint }),
+    checkAuth: (providerId: string) =>
+      invoke<ProviderAuthStatus>("check_provider_auth", { providerId }),
   },
 
   pty: {
@@ -43,5 +61,14 @@ export const ipc = {
       invoke<{ success: boolean; error?: string }>("resize_pty", { sessionId, rows, cols }),
     close: (sessionId: string) =>
       invoke<{ success: boolean; error?: string }>("close_pty", { sessionId }),
+  },
+
+  agents: {
+    start: (opts: {
+      providerId: string;
+      sessionId: string;
+      cwd?: string;
+      prompt?: string;
+    }) => invoke<{ pty_id: string }>("start_agent_session", opts),
   },
 };

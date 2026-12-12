@@ -184,3 +184,27 @@ export type NavSection =
   | "mcp"
   | "analytics"
   | "settings";
+
+// Two-level navigation: ModuleDock → ContextPanel → Section
+export type Module =
+  | "home"
+  | "workspace"
+  | "agents"
+  | "intelligence"
+  | "extensions"
+  | "system";
+
+export const SECTION_TO_MODULE: Record<NavSection, Module> = {
+  home:         "home",
+  workspace:    "workspace",
+  sessions:     "workspace",
+  agents:       "agents",
+  accounts:     "intelligence",
+  context:      "intelligence",
+  intelligence: "intelligence",
+  extensions:   "extensions",
+  mcp:          "extensions",
+  tasks:        "system",
+  analytics:    "system",
+  settings:     "system",
+};

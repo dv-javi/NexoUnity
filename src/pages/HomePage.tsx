@@ -3,7 +3,7 @@ import { motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowUp, Paperclip, FolderOpen, ChevronDown,
-  History, Zap, Circle,
+  History, Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/stores/app";
@@ -21,12 +21,8 @@ function greeting(): string {
 export function HomePage() {
   return (
     <div className="flex flex-col h-full overflow-hidden" style={{ background: "#000000" }}>
-      {/* Page header — industrial style */}
       <PageHeader />
-
-      {/* Main content */}
-      <div className="flex-1 overflow-hidden grid" style={{ gridTemplateColumns: "1fr", gridTemplateRows: "1fr auto" }}>
-        {/* Center — Composer + branding */}
+      <div className="flex-1 overflow-hidden">
         <CommandCenter />
       </div>
     </div>
@@ -37,18 +33,9 @@ function PageHeader() {
   return (
     <div
       className="flex-shrink-0 flex items-center justify-between px-5"
-      style={{
-        height: 40,
-        borderBottom: "1px solid rgba(255,255,255,0.04)",
-      }}
+      style={{ height: 40, borderBottom: "1px solid rgba(255,255,255,0.04)" }}
     >
-      {/* Left: Section ID */}
-      <div className="flex items-center gap-3">
-        <span className="label-industrial">NEXO HARNESS</span>
-        <div className="w-px h-3" style={{ background: "rgba(120,36,216,0.4)" }} />
-        <span className="font-mono text-2xs" style={{ color: "rgba(120,36,216,0.6)" }}>COMMAND CENTER</span>
-      </div>
-      {/* Right: Status */}
+      <span className="label-industrial">NEXO HARNESS</span>
       <div className="flex items-center gap-2">
         <div className="status-dot status-dot-connected" />
         <span className="font-mono text-2xs text-muted">{greeting()}</span>
@@ -62,14 +49,10 @@ function PageHeader() {
 function CommandCenter() {
   return (
     <div className="flex flex-col h-full overflow-hidden">
-      {/* Identity + composer zone */}
       <div className="flex-1 flex flex-col items-center justify-center px-6 py-8 overflow-y-auto">
         <div className="w-full max-w-[640px] flex flex-col gap-8">
-
-          {/* Nexo Identity */}
           <NexoIdentity />
 
-          {/* Composer */}
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
@@ -78,7 +61,6 @@ function CommandCenter() {
             <Composer />
           </motion.div>
 
-          {/* Quick access row */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -89,7 +71,6 @@ function CommandCenter() {
         </div>
       </div>
 
-      {/* Bottom status bar */}
       <BottomStatusBar />
     </div>
   );
@@ -103,26 +84,15 @@ function NexoIdentity() {
       transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
       className="flex flex-col items-center gap-3"
     >
-      {/* Logo with violet ambient */}
-      <div className="relative">
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background: "radial-gradient(circle, rgba(120,36,216,0.12) 0%, transparent 65%)",
-            transform: "scale(3)",
-          }}
-        />
-        <img
-          src="/assets/nexo-n-logo.png"
-          alt="Nexo"
-          className="animate-logo-breathe select-none relative"
-          draggable={false}
-          style={{ width: 72, height: 72 }}
-        />
-      </div>
+      <img
+        src="/assets/nexo-n-logo.png"
+        alt="Nexo"
+        className="select-none"
+        draggable={false}
+        style={{ width: 72, height: 72 }}
+      />
 
-      {/* Wordmark */}
-      <div className="flex flex-col items-center gap-1">
+      <div className="flex flex-col items-center gap-1.5">
         <h1
           className="font-display font-bold select-none"
           style={{
@@ -136,13 +106,10 @@ function NexoIdentity() {
         >
           NEXO HARNESS
         </h1>
-        {/* Industrial subtitle line */}
         <div className="flex items-center gap-3">
-          <div className="h-px flex-1" style={{ background: "linear-gradient(90deg, transparent, rgba(120,36,216,0.5))" }} />
-          <span className="label-industrial" style={{ color: "rgba(120,36,216,0.7)" }}>
-            OBSIDIAN / UNDERGROUND INTELLIGENCE
-          </span>
-          <div className="h-px flex-1" style={{ background: "linear-gradient(90deg, rgba(120,36,216,0.5), transparent)" }} />
+          <div className="h-px flex-1" style={{ background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.1))" }} />
+          <span className="label-industrial">UNIVERSAL AI ORCHESTRATION</span>
+          <div className="h-px flex-1" style={{ background: "linear-gradient(90deg, rgba(255,255,255,0.1), transparent)" }} />
         </div>
       </div>
     </motion.div>
@@ -193,14 +160,13 @@ function Composer() {
         style={{
           background: "#0C0C0C",
           border: focused
-            ? "1px solid rgba(120,36,216,0.4)"
+            ? "1px solid rgba(255,255,255,0.2)"
             : "1px solid rgba(255,255,255,0.07)",
           boxShadow: focused
-            ? "0 0 0 3px rgba(120,36,216,0.08), 0 0 32px rgba(120,36,216,0.06)"
+            ? "0 0 0 3px rgba(255,255,255,0.03)"
             : "none",
         }}
       >
-        {/* Textarea */}
         <textarea
           ref={textareaRef}
           value={value}
@@ -213,29 +179,22 @@ function Composer() {
           className="w-full resize-none bg-transparent px-4 pt-4 pb-3 text-sm text-platinum placeholder:text-muted outline-none leading-relaxed min-h-[80px] max-h-[200px]"
         />
 
-        {/* Toolbar */}
         <div
           className="flex items-center px-3 pb-3 gap-2"
           style={{ borderTop: "1px solid rgba(255,255,255,0.04)" }}
         >
-          {/* Left controls */}
           <div className="flex items-center gap-1 flex-1 min-w-0">
             <ComposerButton icon={<Paperclip size={12} />} label="Attach" />
             <ComposerButton icon={<FolderOpen size={12} />} label="No Workspace" chevron />
           </div>
 
-          {/* Right controls */}
           <div className="flex items-center gap-2 flex-shrink-0">
-            {/* Provider selector */}
             <div className="relative flex items-center">
               <select
                 value={selectedProvider}
                 onChange={(e) => setSelectedProvider(e.target.value)}
                 className="appearance-none h-7 pl-2.5 pr-7 rounded text-xs cursor-pointer bg-transparent outline-none transition-colors"
-                style={{
-                  border: "1px solid rgba(255,255,255,0.08)",
-                  color: "#6B6B6B",
-                }}
+                style={{ border: "1px solid rgba(255,255,255,0.08)", color: "#6B6B6B" }}
               >
                 <option value="auto">Auto</option>
                 {detectedProviders.map((p) => (
@@ -245,7 +204,6 @@ function Composer() {
               <ChevronDown size={9} className="absolute right-2 pointer-events-none" style={{ color: "#3A3A3A" }} />
             </div>
 
-            {/* Send button */}
             <button
               type="submit"
               disabled={!value.trim()}
@@ -256,11 +214,8 @@ function Composer() {
                   : "hover:opacity-80 active:scale-95"
               )}
               style={{
-                background: value.trim()
-                  ? "linear-gradient(135deg, #7824D8, #83118C)"
-                  : "rgba(255,255,255,0.05)",
-                color: value.trim() ? "#fff" : "rgba(255,255,255,0.2)",
-                boxShadow: value.trim() ? "0 0 12px rgba(120,36,216,0.3)" : "none",
+                background: value.trim() ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.05)",
+                color: value.trim() ? "#E8E8E8" : "rgba(255,255,255,0.2)",
               }}
             >
               <ArrowUp size={13} />
@@ -301,9 +256,9 @@ function ComposerButton({
 
 function QuickAccess() {
   const QUICK_ACTIONS = [
-    { label: "New Agent Session", icon: <Zap size={11} />, accent: true },
-    { label: "Recent Sessions",   icon: <History size={11} />, accent: false },
-    { label: "Browse Workspaces", icon: <FolderOpen size={11} />, accent: false },
+    { label: "New Agent Session", icon: <Zap size={11} />, primary: true },
+    { label: "Recent Sessions",   icon: <History size={11} />, primary: false },
+    { label: "Browse Workspaces", icon: <FolderOpen size={11} />, primary: false },
   ];
 
   return (
@@ -318,16 +273,12 @@ function QuickAccess() {
             key={action.label}
             className="flex items-center gap-2 px-3 py-2 rounded text-xs transition-all hover:opacity-80"
             style={{
-              background: action.accent
-                ? "rgba(120,36,216,0.12)"
-                : "rgba(255,255,255,0.03)",
-              border: action.accent
-                ? "1px solid rgba(120,36,216,0.25)"
-                : "1px solid rgba(255,255,255,0.05)",
-              color: action.accent ? "#C7C7C7" : "#6B6B6B",
+              background: action.primary ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.03)",
+              border: action.primary ? "1px solid rgba(255,255,255,0.1)" : "1px solid rgba(255,255,255,0.05)",
+              color: action.primary ? "#C7C7C7" : "#6B6B6B",
             }}
           >
-            <span style={{ color: action.accent ? "#7824D8" : "#6B6B6B" }}>
+            <span style={{ color: action.primary ? "#A8A8A8" : "#6B6B6B" }}>
               {action.icon}
             </span>
             {action.label}
@@ -362,10 +313,7 @@ function BottomStatusBar() {
         <div className="w-px h-3" style={{ background: "rgba(255,255,255,0.08)" }} />
         <span className="label-industrial">PHASE 01 — FOUNDATION</span>
       </div>
-      <div className="flex items-center gap-1.5">
-        <Circle size={5} style={{ color: "#22C55E", fill: "#22C55E" }} />
-        <span className="font-mono text-2xs" style={{ color: "rgba(120,36,216,0.6)" }}>ONE INTERFACE. EVERY INTELLIGENCE.</span>
-      </div>
+      <span className="label-industrial">ONE INTERFACE. EVERY INTELLIGENCE.</span>
     </div>
   );
 }

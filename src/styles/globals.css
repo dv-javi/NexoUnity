@@ -10,7 +10,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ─── Nexo Design System — Obsidian / Underground Intelligence ─── */
+/* ─── Nexo Design System — Monochrome ─── */
 :root {
   color-scheme: dark;
 
@@ -24,11 +24,6 @@
   --chrome:   #C7C7C7;
   --platinum: #E8E8E8;
 
-  /* Identity accents */
-  --uv:       #350B69;
-  --electric: #7824D8;
-  --magenta:  #83118C;
-
   /* Text */
   --text-primary:   #E8E8E8;
   --text-secondary: #A8A8A8;
@@ -41,12 +36,12 @@
   --border-medium:   rgba(255,255,255,0.12);
 
   /* Traffic light clearance */
-  --titlebar-height:        44px;
-  --traffic-light-offset:   76px;
+  --titlebar-height:      44px;
+  --traffic-light-offset: 76px;
 
-  /* Command Rail width */
-  --rail-expanded:  200px;
-  --rail-compact:   52px;
+  /* Navigation geometry */
+  --dock-width:  56px;
+  --panel-width: 240px;
 
   /* Legacy compat */
   --obs-0:   #000000;
@@ -108,11 +103,11 @@
   ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.12); }
 
   /* ── Selection ── */
-  ::selection { background: rgba(120,36,216,0.3); color: #fff; }
+  ::selection { background: rgba(255,255,255,0.12); color: #fff; }
 
   /* ── Focus ── */
   :focus-visible {
-    outline: 1px solid rgba(120,36,216,0.6);
+    outline: 1px solid rgba(255,255,255,0.3);
     outline-offset: 1px;
     border-radius: 3px;
   }
@@ -129,14 +124,6 @@
 
   .text-metallic-chrome {
     background: linear-gradient(180deg, #E8E8E8 0%, #C7C7C7 40%, #A0A0A0 70%, #707070 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-
-  /* ── UV/Electric gradient text ── */
-  .text-electric {
-    background: linear-gradient(135deg, #9B4DDA 0%, #7824D8 50%, #83118C 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
@@ -161,13 +148,13 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* ── Active indicator glow (violet) ── */
-  .rail-active {
+  /* ── Active nav indicator (monochrome) ── */
+  .nav-active {
     position: relative;
-    background: rgba(120,36,216,0.08);
+    background: rgba(255,255,255,0.06);
     color: #E8E8E8;
   }
-  .rail-active::before {
+  .nav-active::before {
     content: "";
     position: absolute;
     left: 0;
@@ -175,12 +162,11 @@
     transform: translateY(-50%);
     width: 2px;
     height: 60%;
-    background: linear-gradient(180deg, #7824D8, #83118C);
+    background: rgba(255,255,255,0.5);
     border-radius: 0 1px 1px 0;
-    box-shadow: 0 0 8px rgba(120,36,216,0.6);
   }
 
-  /* ── Panel separator lines (industrial) ── */
+  /* ── Panel separator lines ── */
   .panel-rule {
     border-top: 1px solid rgba(255,255,255,0.04);
   }
@@ -205,7 +191,7 @@
     animation: shimmer 2s linear infinite;
   }
 
-  /* ── Geometric line (decorative, identity) ── */
+  /* ── Geometric line (decorative) ── */
   .geo-line {
     display: flex;
     align-items: center;
@@ -215,7 +201,7 @@
     content: "";
     flex: 1;
     height: 1px;
-    background: linear-gradient(90deg, rgba(120,36,216,0.4) 0%, transparent 100%);
+    background: linear-gradient(90deg, rgba(255,255,255,0.08) 0%, transparent 100%);
   }
 
   /* ── Provider status dot ── */
@@ -254,10 +240,6 @@
   0%, 100% { opacity: 0.4; }
   50%       { opacity: 0.7; }
 }
-@keyframes logo-breathe {
-  0%, 100% { filter: drop-shadow(0 0 8px rgba(120,36,216,0.2)); }
-  50%       { filter: drop-shadow(0 0 24px rgba(120,36,216,0.5)); }
-}
 @keyframes fade-in {
   from { opacity: 0; }
   to   { opacity: 1; }
@@ -270,10 +252,6 @@
   from { opacity: 0; transform: translateX(-8px); }
   to   { opacity: 1; transform: translateX(0); }
 }
-@keyframes uv-pulse {
-  0%, 100% { box-shadow: 0 0 8px rgba(120,36,216,0.3); }
-  50%       { box-shadow: 0 0 20px rgba(120,36,216,0.6); }
-}
 @keyframes float-slow {
   0%, 100% { transform: translateY(0); }
   50%       { transform: translateY(-6px); }
@@ -282,15 +260,9 @@
   from { transform: rotate(0deg); }
   to   { transform: rotate(360deg); }
 }
-
-/* ── Graffiti paint animation keyframes ── */
 @keyframes paint-stroke {
   from { stroke-dashoffset: 1; }
   to   { stroke-dashoffset: 0; }
-}
-@keyframes fragment-in {
-  from { opacity: 0; transform: scale(0.4) rotate(-15deg); }
-  to   { opacity: 1; transform: scale(1) rotate(0deg); }
 }
 
 /* ─── Reduced motion ─── */

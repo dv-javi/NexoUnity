@@ -52,6 +52,9 @@ pub fn run() {
             commands::pty::write_pty,
             commands::pty::resize_pty,
             commands::pty::close_pty,
+            commands::agents::list_provider_models,
+            commands::agents::check_provider_auth,
+            commands::agents::start_agent_session,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Nexo Harness");
@@ -61,11 +64,19 @@ mod migrations {
     use tauri_plugin_sql::Migration;
 
     pub fn get() -> Vec<Migration> {
-        vec![Migration {
-            version: 1,
-            description: "initial schema",
-            sql: include_str!("../migrations/001_initial.sql"),
-            kind: tauri_plugin_sql::MigrationKind::Up,
-        }]
+        vec![
+            Migration {
+                version: 1,
+                description: "initial schema",
+                sql: include_str!("../migrations/001_initial.sql"),
+                kind: tauri_plugin_sql::MigrationKind::Up,
+            },
+            Migration {
+                version: 2,
+                description: "accounts schema",
+                sql: include_str!("../migrations/002_accounts.sql"),
+                kind: tauri_plugin_sql::MigrationKind::Up,
+            },
+        ]
     }
 }

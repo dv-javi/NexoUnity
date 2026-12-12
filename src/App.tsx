@@ -2,16 +2,18 @@ import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { NativeTitleBar } from "@/components/layout/NativeTitleBar";
-import { Sidebar } from "@/components/layout/Sidebar";
+import { ModuleDock } from "@/components/layout/ModuleDock";
+import { ContextPanel } from "@/components/layout/ContextPanel";
 import { AmbientBackground } from "@/components/ambient/AmbientBackground";
 import { HomePage } from "@/pages/HomePage";
 import { WorkspacePage } from "@/pages/WorkspacePage";
+import { SessionsPage } from "@/pages/SessionsPage";
 import { AccountsPage } from "@/pages/AccountsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
 import { BootSequence } from "@/components/boot/BootSequence";
-import { useAppStore } from "@/stores/app";
+import { useAppStore, getActiveModule } from "@/stores/app";
 import type { NavSection } from "@/types";
 
 const qc = new QueryClient({
@@ -29,8 +31,10 @@ export default function App() {
 }
 
 function AppShell() {
-  const { onboardingCompleted } = useAppStore();
+  const { onboardingCompleted, activeSection, contextPanelOpen } = useAppStore();
   const [bootDone, setBootDone] = useState(false);
+  const activeModule = getActiveModule(activeSection);
+  const showPanel = contextPanelOpen && activeModule !== "home";
 
   if (!onboardingCompleted) {
     return <OnboardingWizard />;
@@ -38,25 +42,21 @@ function AppShell() {
 
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-black">
-      {/* Boot sequence overlays the app body, NativeTitleBar stays on top */}
       {!bootDone && (
         <div className="absolute inset-0 z-50">
           <BootSequence onDone={() => setBootDone(true)} />
         </div>
       )}
-      {/* ── Global titlebar — spans full width, handles all window dragging ── */}
+
       <NativeTitleBar />
 
-      {/* ── App body — sidebar + content ── */}
       <div className="flex flex-1 overflow-hidden min-h-0">
-        <Sidebar />
+        <ModuleDock />
 
-        {/* ── Main content area ── */}
+        {showPanel && <ContextPanel />}
+
         <main className="relative flex-1 min-w-0 overflow-hidden">
-          {/* Ambient background — contained in main, pointer-events-none */}
           <AmbientBackground />
-
-          {/* Page content — above ambient */}
           <div className="relative z-10 h-full overflow-hidden">
             <PageContent />
           </div>
@@ -89,6 +89,7 @@ function PageRouter({ section }: { section: NavSection }) {
   switch (section) {
     case "home":      return <HomePage />;
     case "workspace": return <WorkspacePage />;
+    case "sessions":  return <SessionsPage />;
     case "accounts":  return <AccountsPage />;
     case "settings":  return <SettingsPage />;
     default:          return <PlaceholderPage section={section} />;
