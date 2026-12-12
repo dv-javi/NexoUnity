@@ -214,6 +214,67 @@ pub async fn list_connected_keys(app: tauri::AppHandle) -> Vec<String> {
 /// Opens Terminal running the provider's login command (via a .command file,
 /// so no Apple Events permission is needed).
 #[tauri::command]
+/// npm package, binary and headless login args per account sign-in. Gemini CLI has no
+/// headless login: it signs in on its first interactive run, so it still opens Terminal.
+fn account_tool(id: &str) -> Option<(&'static str, &'static str, &'static [&'static str])> {
+    Some(match id {
+        "claude-code" => ("@anthropic-ai/claude-code", "claude", &["auth", "login"]),
+        "codex" => ("@openai/codex", "codex", &["login"]),
+        "gemini-cli" => ("@google/gemini-cli", "gemini", &[]),
+        _ => return None,
+    })
+}
+
+fn which(bin: &str) -> bool {
+    std::process::Command::new("which").arg(bin).output().is_ok_and(|o| o.status.success())
+}
+
+async fn run(program: &str, args: &[&str], timeout_secs: u64) -> Result<(), String> {
+    let child = tokio::process::Command::new(program)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    let out = tokio::time::timeout(std::time::Duration::from_secs(timeout_secs), child.wait_with_output())
+        .await
+        .map_err(|_| "Se agotó el tiempo de espera".to_string())?
+        .map_err(|e| e.to_string())?;
+    if out.status.success() {
+        return Ok(());
+    }
+    let err = String::from_utf8_lossy(&out.stderr);
+    Err(err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("falló").trim().to_string())
+}
+
+/// "Iniciar sesión con tu cuenta": installs the provider's official tool if needed, then runs
+/// its own sign-in, which opens the provider's login page in the browser and returns when done.
+#[tauri::command]
+pub async fn account_login(provider_id: String) -> ConnectResult {
+    tracing::info!(provider = %provider_id, "account_login");
+    let Some((pkg, bin, args)) = account_tool(&provider_id) else {
+        return fail("Este proveedor no tiene inicio de sesión con cuenta");
+    };
+    if !which(bin) {
+        if !which("npm") {
+            return fail("Falta Node.js para instalar el conector. Instálalo desde nodejs.org y vuelve a intentarlo.");
+        }
+        if let Err(e) = run("npm", &["install", "-g", pkg], 300).await {
+            return fail(format!("No se pudo preparar el inicio de sesión: {e}"));
+        }
+    }
+    if args.is_empty() {
+        return open_cli_login(provider_id).await;
+    }
+    match run(bin, args, 600).await {
+        Ok(()) => ConnectResult { ok: true, error: None },
+        Err(e) => fail(format!("No se completó el inicio de sesión: {e}")),
+    }
+}
+
+#[tauri::command]
 pub async fn open_cli_login(provider_id: String) -> ConnectResult {
     let cmd = match provider_id.as_str() {
         "claude-code" => "claude",

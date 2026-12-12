@@ -5,7 +5,7 @@ import { motion } from "motion/react";
 import {
   Search, Plus, RefreshCw, ChevronDown, ChevronRight,
   CheckCircle2, Circle, Wifi, WifiOff,
-  Terminal, X, Loader2, Star,
+  LogIn, X, Loader2, Star,
 } from "lucide-react";
 import { dbAccounts } from "@/lib/db";
 import { useAuthStore, activeAccountId } from "@/stores/auth";
@@ -390,6 +390,8 @@ function ConnectionStatus({ detected, type, onClick }: { detected: boolean; type
 
 // ── Connect dialog ─────────────────────────────────────────────────────────
 
+const ACCOUNT_BRAND: Record<string, string> = { "claude-code": "Claude", codex: "ChatGPT", "gemini-cli": "Google" };
+
 const LOCAL_STATUS_ID: Record<string, string> = { ollama: "ollama", "omni-route": "omni-route" };
 
 function ConnectDialog({
@@ -469,7 +471,7 @@ function ConnectBody({
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const isConnected = detected?.detected ?? false;
   const isCli = conn.type === "cli" || conn.type === "oauth";
-  const installed = isCli ? !!detected?.path : true;
+  const brand = ACCOUNT_BRAND[conn.id] ?? (conn.signIn ? "OpenRouter" : conn.label);
   const refresh = () => qc.invalidateQueries({ queryKey: ["providers"] });
 
   const action = useMutation({
@@ -477,7 +479,7 @@ function ConnectBody({
       if (kind === "signin") return ipc.providers.connectOpenRouter();
       if (kind === "save") return ipc.providers.connectApiKey(conn.id, key);
       if (kind === "remove") return ipc.providers.disconnect(conn.id);
-      if (kind === "login") return ipc.providers.openCliLogin(conn.id);
+      if (kind === "login") return ipc.providers.accountLogin(conn.id);
       const st = await ipc.providers.getStatus(LOCAL_STATUS_ID[conn.id] ?? conn.id);
       return { ok: st.reachable, error: st.reachable ? null : (st.error ?? "No responde") };
     },
@@ -485,13 +487,8 @@ function ConnectBody({
       setKey("");
       if (!r.ok) return setMessage({ ok: false, text: r.error ?? "Error desconocido" });
       refresh();
-      if (kind === "save" || kind === "remove" || kind === "signin") return onDone();
-      setMessage({
-        ok: true,
-        text: kind === "login"
-          ? "Se abrió Terminal: inicia sesión con tu cuenta en el navegador que aparece y pulsa Refresh."
-          : "Servidor local encontrado.",
-      });
+      if (kind !== "check") return onDone();
+      setMessage({ ok: true, text: "Servidor local encontrado." });
     },
     onError: (e) => setMessage({ ok: false, text: String(e) }),
   });
@@ -503,33 +500,37 @@ function ConnectBody({
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-xs text-muted leading-relaxed">
-        {conn.type === "api_key" && !conn.signIn && "La clave se comprueba con el proveedor y se guarda solo en el Llavero de macOS."}
-        {isCli && (!installed
-          ? "Para iniciar sesión con tu cuenta, primero instala la herramienta oficial en Terminal y pulsa Refresh:"
-          : isConnected
-            ? "Sesión iniciada con tu cuenta (OAuth). Puedes volver a iniciar sesión con otra."
-            : "Inicia sesión con tu cuenta (OAuth). Se usa tu plan, sin API key.")}
-        {conn.signIn && "Inicia sesión con tu cuenta y autoriza a Nexo Unity; la clave se crea sola y se guarda en el Llavero."}
-        {conn.type === "local" && "Nexo comprueba si el servidor local está en marcha."}
-      </p>
-
+      {(isCli || conn.signIn) && (
+        <>
+          <button
+            className="h-11 rounded-full text-sm font-medium flex items-center justify-center gap-2 transition-opacity hover:opacity-90 disabled:opacity-60"
+            style={{ background: "#F2F2F2", color: "#000" }}
+            disabled={busy}
+            onClick={() => action.mutate(conn.signIn ? "signin" : "login")}
+          >
+            {busy ? <Loader2 size={14} className="animate-spin" /> : <LogIn size={14} />}
+            {busy ? "Esperando a que inicies sesión…" : isConnected && isCli ? `Volver a iniciar sesión en ${brand}` : `Continuar con ${brand}`}
+          </button>
+          <p className="text-2xs text-muted text-center leading-relaxed">
+            {busy
+              ? "Termina el inicio de sesión en la página que se abrió; la ventana vuelve sola a Nexo Unity."
+              : isConnected && isCli
+                ? "Ya tienes la sesión iniciada con tu cuenta."
+                : `Se abre la página oficial de ${brand} para entrar con tu cuenta. Se usa tu plan, sin API key.`}
+          </p>
+        </>
+      )}
       {conn.signIn && (
-        <button
-          className="h-9 rounded text-xs flex items-center justify-center gap-1.5 disabled:opacity-40"
-          style={{ background: "#F2F2F2", color: "#000" }}
-          disabled={busy}
-          onClick={() => action.mutate("signin")}
-        >
-          {busy && <Loader2 size={11} className="animate-spin" />} Iniciar sesión con OpenRouter
-        </button>
+        <div className="flex items-center gap-3 my-1">
+          <div className="flex-1 h-px bg-white/[0.08]" />
+          <span className="text-2xs text-muted">o pega una API key</span>
+          <div className="flex-1 h-px bg-white/[0.08]" />
+        </div>
       )}
-      {conn.signIn && <p className="text-2xs text-muted text-center">o pega una API key</p>}
-      {isCli && !installed && (
-        <code className="block font-mono text-2xs px-3 py-2 rounded text-chrome select-all" style={{ background: "#050505", border: "1px solid rgba(255,255,255,0.06)" }}>
-          {conn.instructions}
-        </code>
+      {conn.type === "api_key" && !conn.signIn && (
+        <p className="text-xs text-muted leading-relaxed">La clave se comprueba con el proveedor y se guarda solo en el Llavero de macOS.</p>
       )}
+      {conn.type === "local" && <p className="text-xs text-muted leading-relaxed">Nexo comprueba si el servidor local está en marcha.</p>}
       {conn.type === "api_key" && (
         <>
           <input
@@ -560,11 +561,6 @@ function ConnectBody({
         {conn.type === "api_key" && (
           <button className={btn} style={primary} disabled={busy || !key.trim()} onClick={() => action.mutate("save")}>
             {busy && <Loader2 size={11} className="animate-spin" />} Verificar y guardar
-          </button>
-        )}
-        {isCli && installed && (
-          <button className={btn} style={primary} disabled={busy} onClick={() => action.mutate("login")}>
-            <Terminal size={11} /> Iniciar sesión con tu cuenta
           </button>
         )}
         {conn.type === "local" && (

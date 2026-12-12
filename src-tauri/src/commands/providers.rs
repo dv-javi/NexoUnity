@@ -65,7 +65,7 @@ fn detect_claude_code(home: &str) -> DetectedProvider {
         id: "claude-code".to_string(),
         name: "Claude Code".to_string(),
         provider_type: "cli".to_string(),
-        detected: path.is_some(),
+        detected: path.is_some() && claude_logged_in(),
         version,
         path,
         config_path,
@@ -105,6 +105,16 @@ async fn detect_ollama() -> DetectedProvider {
         auth_method: "none".to_string(),
         notes: Some("Local REST API at http://localhost:11434".to_string()),
     }
+}
+
+fn claude_logged_in() -> bool {
+    Command::new("claude")
+        .args(["auth", "status", "--json"])
+        .output()
+        .ok()
+        .and_then(|o| serde_json::from_slice::<serde_json::Value>(&o.stdout).ok())
+        .and_then(|v| v.get("loggedIn").and_then(|b| b.as_bool()))
+        .unwrap_or(false)
 }
 
 fn home_file(rel: &str) -> bool {

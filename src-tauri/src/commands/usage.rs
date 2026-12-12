@@ -162,15 +162,80 @@ async fn openrouter_usage() -> Option<ProviderUsage> {
     })
 }
 
+/// Claude Code keeps its sign-in in the Keychain ("Claude Code-credentials"); macOS asks the
+/// user before Nexo can read it. The token is only sent to Anthropic, never to the UI.
+async fn claude_usage() -> Option<ProviderUsage> {
+    let user = std::env::var("USER").ok()?;
+    let raw = tokio::task::spawn_blocking(move || keyring::Entry::new("Claude Code-credentials", &user).ok()?.get_password().ok())
+        .await
+        .ok()??;
+    let creds: Value = serde_json::from_str(&raw).ok()?;
+    let oauth = creds.get("claudeAiOauth")?;
+    let token = oauth.get("accessToken")?.as_str()?;
+    let resp = reqwest::Client::new()
+        .get("https://api.anthropic.com/api/oauth/usage")
+        .bearer_auth(token)
+        .header("anthropic-beta", "oauth-2025-04-20")
+        .timeout(std::time::Duration::from_secs(8))
+        .send()
+        .await
+        .ok()?;
+    if !resp.status().is_success() {
+        tracing::debug!(status = %resp.status(), "claude usage unavailable");
+        return None;
+    }
+    let v: Value = resp.json().await.ok()?;
+    claude_from_json(&v, oauth.get("subscriptionType").and_then(Value::as_str))
+}
+
+fn claude_from_json(v: &Value, plan: Option<&str>) -> Option<ProviderUsage> {
+    let windows: Vec<_> = [("five_hour", "Límite de 5 horas"), ("seven_day", "Semanal · todos los modelos"), ("seven_day_opus", "Semanal · Opus")]
+        .iter()
+        .filter_map(|(k, label)| {
+            let w = v.get(*k)?;
+            Some(UsageWindow {
+                label: (*label).into(),
+                used_percent: w.get("utilization")?.as_f64()?,
+                resets_at: w.get("resets_at").and_then(Value::as_str).and_then(|t| chrono_like_parse(&t[..t.len().min(19)])),
+            })
+        })
+        .collect();
+    if windows.is_empty() {
+        return None;
+    }
+    Some(ProviderUsage {
+        provider_id: "claude-code".into(),
+        name: "Claude".into(),
+        plan: plan.map(|p| {
+            let mut c = p.chars();
+            c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+        }),
+        windows,
+        spend: None,
+        as_of: Some(now()),
+    })
+}
+
 #[tauri::command]
 pub async fn provider_usage() -> Vec<ProviderUsage> {
     let codex = tokio::task::spawn_blocking(codex_usage).await.ok().flatten();
-    codex.into_iter().chain(openrouter_usage().await).collect()
+    let (claude, openrouter) = tokio::join!(claude_usage(), openrouter_usage());
+    claude.into_iter().chain(codex).chain(openrouter).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_claude_usage_windows() {
+        let v: Value = serde_json::from_str(r#"{"five_hour":{"utilization":35.0,"resets_at":"2026-12-09T22:35:39.512+00:00"},"seven_day":{"utilization":28.0,"resets_at":null},"seven_day_opus":null}"#).unwrap();
+        let u = claude_from_json(&v, Some("pro")).unwrap();
+        assert_eq!(u.plan.as_deref(), Some("Pro"));
+        assert_eq!(u.windows.len(), 2);
+        assert_eq!(u.windows[0].resets_at, Some(1_796_855_739));
+        assert_eq!(u.windows[1], UsageWindow { label: "Semanal · todos los modelos".into(), used_percent: 28.0, resets_at: None });
+    }
 
     #[test]
     fn reads_codex_rate_limits_and_resets_expired_windows() {

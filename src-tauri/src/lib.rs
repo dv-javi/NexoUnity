@@ -81,6 +81,7 @@ pub fn run() {
             commands::mcp::remove_mcp_server,
             commands::connections::connect_api_key,
             commands::connections::connect_openrouter_oauth,
+            commands::connections::account_login,
             commands::usage::provider_usage,
             commands::connections::disconnect_provider,
             commands::connections::list_connected_keys,

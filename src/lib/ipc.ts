@@ -96,6 +96,8 @@ export const ipc = {
     connectOpenRouter: () => invoke<ConnectResult>("connect_openrouter_oauth"),
     /** Plan limits (5 h / weekly…) and spend per provider. */
     usage: () => invoke<ProviderUsage[]>("provider_usage"),
+    /** Installs the provider's official tool if needed and runs its browser sign-in. */
+    accountLogin: (providerId: string) => invoke<ConnectResult>("account_login", { providerId }),
     openCliLogin: (providerId: string) =>
       invoke<ConnectResult>("open_cli_login", { providerId }),
   },
