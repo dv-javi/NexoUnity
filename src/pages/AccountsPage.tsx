@@ -14,11 +14,13 @@ import { cn } from "@/lib/utils";
 import type { DetectedProvider, ProviderAccount, ProviderUsage } from "@/types";
 
 const MAX = 5;
-type FilterTab = "mine" | "all" | "connected";
-const FILTER_LABELS: Record<FilterTab, string> = { mine: "Mis proveedores", all: "Todos", connected: "Conectados" };
 /** Cuentas = sign in with your account; API keys = paste a key; Local = servers on this Mac. */
 type Mode = "accounts" | "keys" | "local";
-const MODE_LABELS: Record<Mode, string> = { accounts: "Cuentas", keys: "API keys", local: "Local" };
+const MODES: { id: Mode; label: string; hint: string }[] = [
+  { id: "accounts", label: "Cuentas", hint: "Inicia sesión con tu cuenta y usa tu plan (Plus, Pro…). Hasta 5 cuentas por proveedor." },
+  { id: "keys", label: "API keys", hint: "Pago por uso con una clave de la consola del proveedor. Se guardan solo en el Llavero. Hasta 5 por proveedor." },
+  { id: "local", label: "Local", hint: "Modelos que corren en este Mac, sin internet ni cuenta." },
+];
 
 const accountConnOf = (org: ProviderOrg) => org.connections.find((c) => c.type === "oauth" || c.type === "cli");
 const keyConnOf = (org: ProviderOrg) => org.connections.find((c) => c.type === "api_key");
@@ -28,7 +30,9 @@ function inMode(org: ProviderOrg, mode: Mode) {
   if (mode === "keys") return !!keyConnOf(org);
   return !!localConnOf(org);
 }
-const ACCOUNT_BRAND: Record<string, string> = { "claude-code": "Claude", codex: "ChatGPT", "gemini-cli": "Google", openrouter: "OpenRouter" };
+const ACCOUNT_BRAND: Record<string, string> = {
+  "claude-code": "Claude", codex: "ChatGPT", "gemini-cli": "Google", openrouter: "OpenRouter", "qwen-code": "Qwen", augment: "Augment",
+};
 const LOCAL_STATUS_ID: Record<string, string> = { ollama: "ollama", "omni-route": "omni-route" };
 
 /** Next Keychain slot for a key: the bare id first, then "<id>:<random>". */
@@ -41,7 +45,6 @@ function nextKeyId(base: string, keyIds: string[]) {
 export function AccountsPage() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<FilterTab>("mine");
   const [mode, setMode] = useState<Mode>("accounts");
   const [addingKey, setAddingKey] = useState<ConnectionDef | null>(null);
   const accountId = useAuthStore((s) => activeAccountId(s));
@@ -63,107 +66,118 @@ export function AccountsPage() {
   const { data: usage = [] } = useUsage();
   const detectedMap: Record<string, DetectedProvider> = Object.fromEntries(detected.map((p) => [p.id, p]));
 
-  const isConnected = (org: ProviderOrg) =>
-    org.connections.some(
-      (c) => accounts.some((a) => a.providerId === c.id) || keyIds.some((k) => k.split(":")[0] === c.id) ||
-        (c.type === "local" && detectedMap[c.id]?.detected),
-    );
-  const connectedCount = PROVIDER_ORGS.filter(isConnected).length;
-
-  const orgs = PROVIDER_ORGS.filter((org) => {
-    if (!inMode(org, mode)) return false;
-    const q = search.toLowerCase();
-    if (q && !org.displayName.toLowerCase().includes(q)) return false;
-    if (filter === "all") return true;
-    if (filter === "mine") return mine.length === 0 || mine.includes(org.id);
-    return isConnected(org);
-  });
+  /** Whether the provider has something connected in this view. */
+  const liveIn = (org: ProviderOrg, m: Mode) => {
+    if (m === "local") return !!detectedMap[localConnOf(org)?.id ?? ""]?.detected;
+    const acc = accountConnOf(org);
+    const key = keyConnOf(org);
+    const keys = !!key && keyIds.some((k) => k.split(":")[0] === key.id);
+    if (m === "accounts") return accounts.some((a) => a.providerId === acc?.id) || (!!key?.signIn && keys);
+    return keys;
+  };
+  const counts = Object.fromEntries(
+    MODES.map(({ id }) => [id, PROVIDER_ORGS.filter((o) => inMode(o, id) && liveIn(o, id)).length]),
+  ) as Record<Mode, number>;
+  const q = search.toLowerCase();
+  const visible = PROVIDER_ORGS.filter((o) => inMode(o, mode) && (!q || o.displayName.toLowerCase().includes(q)))
+    // starred ("mis proveedores") first
+    .sort((x, y) => Number(mine.includes(y.id)) - Number(mine.includes(x.id)));
+  const connected = visible.filter((o) => liveIn(o, mode));
+  const available = visible.filter((o) => !liveIn(o, mode));
+  const card = (org: ProviderOrg, i: number) => (
+    <motion.div
+      key={org.id}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: i * 0.02, duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+    >
+      <ProviderCard
+        org={org}
+        mode={mode}
+        accounts={accounts}
+        keyIds={keyIds}
+        usage={usage}
+        detectedMap={detectedMap}
+        mine={mine.includes(org.id)}
+        onToggleMine={accountId ? () => toggleMine.mutate(org.id) : undefined}
+        onAddKey={setAddingKey}
+      />
+    </motion.div>
+  );
 
   return (
     <div className="flex flex-col h-full bg-black">
-      <div className="flex-shrink-0 flex items-center justify-between px-6 h-14 border-b border-white/[0.05]">
-        <div>
-          <h1 className="text-sm font-medium text-platinum">Proveedores</h1>
-          <p className="text-2xs text-muted">
-            {connectedCount} conectados · hasta {MAX} cuentas y {MAX} API keys por proveedor
-          </p>
-        </div>
-        <button
-          onClick={() => qc.invalidateQueries({ queryKey: ["providers"] })}
-          className="flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs text-muted hover:text-chrome hover:bg-white/[0.04] border border-white/[0.07] transition-colors"
-        >
-          <RefreshCw size={12} className={isFetching ? "animate-spin" : ""} />
-          Actualizar
-        </button>
-      </div>
-
-      <div className="flex-shrink-0 flex items-center gap-3 px-6 py-3 border-b border-white/[0.04]">
-        <div className="flex items-center p-0.5 rounded-xl bg-white/[0.04] border border-white/[0.08]">
-          {(Object.keys(MODE_LABELS) as Mode[]).map((m) => (
+      <div className="flex-shrink-0 px-8 pt-6 border-b border-white/[0.06]">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-lg font-semibold text-platinum tracking-tight">Proveedores</h1>
+            <p className="text-xs text-muted mt-0.5">Conecta los modelos que usarán tus agentes.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <Search size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar…"
+                className="h-8 w-48 pl-8 pr-3 rounded-lg text-xs text-platinum placeholder:text-muted outline-none bg-white/[0.03] border border-white/[0.07] focus:border-white/20"
+              />
+            </div>
             <button
-              key={m}
-              onClick={() => setMode(m)}
-              className={cn(
-                "h-8 px-4 rounded-lg text-xs font-medium transition-colors",
-                mode === m ? "bg-[#F2F2F2] text-black" : "text-muted hover:text-chrome",
-              )}
+              onClick={() => qc.invalidateQueries({ queryKey: ["providers"] })}
+              title="Actualizar"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-muted hover:text-chrome hover:bg-white/[0.04] border border-white/[0.07]"
             >
-              {MODE_LABELS[m]}
+              <RefreshCw size={12} className={isFetching ? "animate-spin" : ""} />
             </button>
-          ))}
+          </div>
         </div>
-        <div className="relative">
-          <Search size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar proveedor…"
-            className="h-8 w-52 pl-8 pr-3 rounded-lg text-xs text-platinum placeholder:text-muted outline-none bg-white/[0.03] border border-white/[0.07] focus:border-white/20"
-          />
-        </div>
-        <div className="flex items-center gap-1 p-0.5 rounded-lg bg-white/[0.03] border border-white/[0.05]">
-          {(Object.keys(FILTER_LABELS) as FilterTab[]).map((t) => (
+
+        <div className="flex items-end gap-6 mt-5">
+          {MODES.map((m) => (
             <button
-              key={t}
-              onClick={() => setFilter(t)}
+              key={m.id}
+              onClick={() => setMode(m.id)}
               className={cn(
-                "h-7 px-3 rounded-md text-2xs transition-colors",
-                filter === t ? "bg-white/[0.09] text-platinum" : "text-muted hover:text-chrome",
+                "relative pb-3 text-sm transition-colors flex items-center gap-2",
+                mode === m.id ? "text-platinum" : "text-muted hover:text-chrome",
               )}
             >
-              {FILTER_LABELS[t]}
+              {m.label}
+              {counts[m.id] > 0 && (
+                <span className={cn("text-[10px] px-1.5 rounded-full tabular-nums", mode === m.id ? "bg-white text-black" : "bg-white/[0.08] text-muted")}>
+                  {counts[m.id]}
+                </span>
+              )}
+              {mode === m.id && <span className="absolute left-0 right-0 -bottom-px h-0.5 rounded-full bg-platinum" />}
             </button>
           ))}
         </div>
       </div>
 
       <ScrollArea className="flex-1">
-        <div className="p-6 grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
-          {orgs.map((org, i) => (
-            <motion.div
-              key={org.id}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.025, duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            >
-              <ProviderCard
-                org={org}
-                mode={mode}
-                accounts={accounts}
-                keyIds={keyIds}
-                usage={usage}
-                detectedMap={detectedMap}
-                mine={mine.includes(org.id)}
-                onToggleMine={accountId ? () => toggleMine.mutate(org.id) : undefined}
-                onAddKey={setAddingKey}
-              />
-            </motion.div>
-          ))}
+        <div className="px-8 py-6 space-y-8">
+          <p className="text-xs text-muted -mt-1">{MODES.find((m) => m.id === mode)!.hint}</p>
+          {connected.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-2xs uppercase tracking-wider text-muted">Conectados · {connected.length}</h2>
+              <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
+                {connected.map(card)}
+              </div>
+            </section>
+          )}
+          {available.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-2xs uppercase tracking-wider text-muted">
+                {connected.length ? "Añadir otro" : "Disponibles"} · {available.length}
+              </h2>
+              <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
+                {available.map((o, i) => card(o, i + connected.length))}
+              </div>
+            </section>
+          )}
+          {visible.length === 0 && <p className="text-xs text-muted">Ningún proveedor coincide con «{search}».</p>}
         </div>
-        <p className="px-6 pb-6 text-2xs text-muted leading-relaxed">
-          Las API keys se guardan solo en el Llavero de macOS. Las cuentas usan el inicio de sesión oficial de cada
-          proveedor; sus tokens los guarda su propia herramienta.
-        </p>
       </ScrollArea>
 
       <AddKeyDialog conn={addingKey} keyIds={keyIds} onClose={() => setAddingKey(null)} />

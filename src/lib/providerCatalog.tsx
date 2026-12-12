@@ -47,6 +47,18 @@ export const PROVIDER_ORGS: ProviderOrg[] = [
     ],
   },
   {
+    id: "qwen", organization: "Alibaba", displayName: "Qwen", category: "cloud",
+    connections: [
+      { id: "qwen-code", label: "Cuenta de Qwen", type: "oauth", icon: <Terminal size={11} />, instructions: "npm install -g @qwen-code/qwen-code" },
+    ],
+  },
+  {
+    id: "augment", organization: "Augment Code", displayName: "Augment Code", category: "cloud",
+    connections: [
+      { id: "augment", label: "Cuenta de Augment", type: "oauth", icon: <Terminal size={11} />, instructions: "npm install -g @augmentcode/auggie" },
+    ],
+  },
+  {
     id: "openrouter", organization: "OpenRouter", displayName: "OpenRouter", category: "gateway",
     connections: [
       { id: "openrouter", label: "Cuenta de OpenRouter", type: "api_key", signIn: true, icon: <Globe size={11} />, keysUrl: "https://openrouter.ai/settings/keys", instructions: "Get key at openrouter.ai" },

@@ -247,6 +247,8 @@ pub(crate) fn account_tool(id: &str) -> Option<(&'static str, &'static str, &'st
         "claude-code" => ("@anthropic-ai/claude-code", "claude", &["auth", "login"]),
         "codex" => ("@openai/codex", "codex", &["login"]),
         "gemini-cli" => ("@google/gemini-cli", "gemini", &[]),
+        "qwen-code" => ("@qwen-code/qwen-code", "qwen", &[]),
+        "augment" => ("@augmentcode/auggie", "auggie", &["login"]),
         _ => return None,
     })
 }

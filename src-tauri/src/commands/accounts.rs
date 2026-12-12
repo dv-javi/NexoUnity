@@ -40,8 +40,8 @@ fn slot_env(provider: &str, dir: &Path) -> Vec<(&'static str, String)> {
     match provider {
         "claude-code" => vec![("CLAUDE_CONFIG_DIR", d)],
         "codex" => vec![("CODEX_HOME", d)],
-        // Gemini CLI has no config-dir variable; it reads ~/.gemini, so give it its own HOME.
-        "gemini-cli" => vec![("HOME", d)],
+        // These tools have no config-dir variable and read their folder from HOME.
+        "gemini-cli" | "qwen-code" | "augment" => vec![("HOME", d)],
         _ => vec![],
     }
 }
@@ -99,6 +99,8 @@ async fn signed_in(provider: &str, dir: Option<&Path>) -> Option<Option<String>>
             let v: Option<Value> = std::fs::read_to_string(g.join("google_accounts.json")).ok().and_then(|s| serde_json::from_str(&s).ok());
             Some(v.and_then(|v| v.get("active").and_then(Value::as_str).map(String::from)))
         }
+        "qwen-code" => dir.map(Path::to_path_buf).unwrap_or_else(home).join(".qwen/oauth_creds.json").exists().then_some(None),
+        "augment" => dir.map(Path::to_path_buf).unwrap_or_else(home).join(".augment/session.json").exists().then_some(None),
         _ => None,
     }
 }
@@ -106,7 +108,7 @@ async fn signed_in(provider: &str, dir: Option<&Path>) -> Option<Option<String>>
 #[tauri::command]
 pub async fn list_accounts(app: tauri::AppHandle) -> Vec<Account> {
     let mut out = vec![];
-    for provider in ["claude-code", "codex", "gemini-cli"] {
+    for provider in ["claude-code", "codex", "gemini-cli", "qwen-code", "augment"] {
         let (_, bin, _) = account_tool(provider).unwrap_or_default();
         if !which(bin) {
             continue;
@@ -176,7 +178,7 @@ pub async fn account_login(app: tauri::AppHandle, provider_id: String, slot: Opt
     let envs = dir.as_deref().map(|d| slot_env(&provider_id, d)).unwrap_or_default();
 
     let result = if args.is_empty() {
-        gemini_in_terminal(&envs)
+        login_in_terminal(bin, &envs)
     } else {
         run(bin, args, &envs, 600).await.map_err(|e| format!("No se completó el inicio de sesión: {e}"))
     };
@@ -191,11 +193,11 @@ pub async fn account_login(app: tauri::AppHandle, provider_id: String, slot: Opt
     }
 }
 
-/// Gemini CLI signs in on its first interactive run, so it opens in Terminal.
-fn gemini_in_terminal(envs: &[(&str, String)]) -> Result<(), String> {
+/// Gemini CLI and Qwen Code sign in on their first interactive run, so they open in Terminal.
+fn login_in_terminal(bin: &str, envs: &[(&str, String)]) -> Result<(), String> {
     let exports: String = envs.iter().map(|(k, v)| format!("export {k}='{}'\n", v.replace('\'', ""))).collect();
-    let path = std::env::temp_dir().join("nexo-login-gemini.command");
-    let script = format!("#!/bin/bash -l\nclear\n{exports}echo 'Nexo Unity · elige «Login with Google»'\ngemini\n");
+    let path = std::env::temp_dir().join(format!("nexo-login-{bin}.command"));
+    let script = format!("#!/bin/bash -l\nclear\n{exports}echo 'Nexo Unity · elige iniciar sesión con tu cuenta'\n{bin}\n");
     std::fs::write(&path, script).map_err(|e| e.to_string())?;
     #[cfg(unix)]
     {
@@ -225,6 +227,8 @@ pub async fn account_logout(app: tauri::AppHandle, provider_id: String, slot: St
         "claude-code" => run("claude", &["auth", "logout"], &[], 30).await,
         "codex" => run("codex", &["logout"], &[], 30).await,
         "gemini-cli" => std::fs::remove_file(home().join(".gemini/oauth_creds.json")).map_err(|e| e.to_string()),
+        "qwen-code" => std::fs::remove_file(home().join(".qwen/oauth_creds.json")).map_err(|e| e.to_string()),
+        "augment" => run("auggie", &["logout"], &[], 30).await,
         _ => Err("Proveedor no válido".into()),
     };
     match r {
