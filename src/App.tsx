@@ -11,6 +11,8 @@ import { SessionsPage } from "@/pages/SessionsPage";
 import { AccountsPage } from "@/pages/AccountsPage";
 import { AnalyticsPage } from "@/pages/AnalyticsPage";
 import { MCPPage } from "@/pages/MCPPage";
+import { TasksPage } from "@/pages/TasksPage";
+import { ContextPage } from "@/pages/ContextPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
@@ -95,6 +97,8 @@ function PageRouter({ section }: { section: NavSection }) {
     case "accounts":  return <AccountsPage />;
     case "analytics": return <AnalyticsPage />;
     case "mcp":       return <MCPPage />;
+    case "tasks":     return <TasksPage />;
+    case "context":   return <ContextPage />;
     case "settings":  return <SettingsPage />;
     default:          return <PlaceholderPage section={section} />;
   }

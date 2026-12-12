@@ -20,6 +20,54 @@ export interface DbSession {
   updated_at: string;
 }
 
+export interface DbTask {
+  id: string;
+  title: string;
+  description: string | null;
+  status: string;
+  priority: string;
+  provider_id: string | null;
+  session_id: string | null;
+  output: string | null;
+  retry_count: number;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+}
+
+export const dbTasks = {
+  list: async (limit = 100): Promise<DbTask[]> => {
+    const d = await db();
+    return d.select<DbTask[]>(
+      "SELECT * FROM tasks ORDER BY CASE priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, created_at DESC LIMIT ?",
+      [limit],
+    );
+  },
+
+  create: async (row: Pick<DbTask, "id" | "title" | "description" | "priority" | "provider_id">): Promise<void> => {
+    const d = await db();
+    await d.execute(
+      "INSERT INTO tasks (id, title, description, priority, provider_id) VALUES (?, ?, ?, ?, ?)",
+      [row.id, row.title, row.description, row.priority, row.provider_id],
+    );
+  },
+
+  updateStatus: async (id: string, status: string, output?: string): Promise<void> => {
+    const d = await db();
+    await d.execute(
+      `UPDATE tasks SET status = ?, output = ?, updated_at = datetime('now'),
+       completed_at = CASE WHEN ? IN ('completed','failed','cancelled') THEN datetime('now') ELSE NULL END
+       WHERE id = ?`,
+      [status, output ?? null, status, id],
+    );
+  },
+
+  delete: async (id: string): Promise<void> => {
+    const d = await db();
+    await d.execute("DELETE FROM tasks WHERE id = ?", [id]);
+  },
+};
+
 export const dbSessions = {
   list: async (limit = 50): Promise<DbSession[]> => {
     const d = await db();

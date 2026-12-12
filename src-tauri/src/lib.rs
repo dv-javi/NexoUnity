@@ -78,6 +78,12 @@ mod migrations {
                 sql: include_str!("../migrations/002_accounts.sql"),
                 kind: tauri_plugin_sql::MigrationKind::Up,
             },
+            Migration {
+                version: 3,
+                description: "tasks queue",
+                sql: include_str!("../migrations/003_tasks.sql"),
+                kind: tauri_plugin_sql::MigrationKind::Up,
+            },
         ]
     }
 }
