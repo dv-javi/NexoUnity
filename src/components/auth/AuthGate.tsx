@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Loader2, Mail } from "lucide-react";
+import { Check, Github, Loader2, Mail } from "lucide-react";
 import { ipc } from "@/lib/ipc";
 import { dbAccounts } from "@/lib/db";
 import { PROVIDER_ORGS } from "@/lib/providerCatalog";
@@ -92,6 +92,7 @@ function SignInScreen() {
         )}
         {configured && (
           <div className="flex items-center justify-center gap-3 mt-3 text-2xs text-muted">
+            <span className="flex items-center gap-1"><Github size={10} /> GitHub</span>
             <span className="flex items-center gap-1"><GoogleMark /> Google</span>
             <span className="flex items-center gap-1"><MicrosoftMark /> Microsoft</span>
             <span className="flex items-center gap-1"><Mail size={10} /> Correo</span>
