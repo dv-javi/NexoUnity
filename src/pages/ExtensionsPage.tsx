@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { TerminalPanel } from "@/components/terminal/TerminalPanel";
+import { cn } from "@/lib/utils";
 import { Package, Terminal } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ipc } from "@/lib/ipc";
@@ -37,6 +40,7 @@ async function checkInstalledTools(): Promise<InstalledTool[]> {
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function ExtensionsPage() {
+  const [tab, setTab] = useState<"terminal" | "tools">("terminal");
   const { data: tools = [], isLoading } = useQuery({
     queryKey: ["extensions", "tools"],
     queryFn: checkInstalledTools,
@@ -54,14 +58,26 @@ export function ExtensionsPage() {
         style={{ height: 44, borderBottom: "1px solid rgba(255,255,255,0.05)" }}
       >
         <div className="flex items-center gap-3">
-          <span className="text-sm font-medium text-platinum">Extensions</span>
-          <span className="module-id">MODULE 05</span>
-          {!isLoading && installed.length > 0 && (
-            <span className="label-industrial">{installed.length} ACTIVE</span>
-          )}
+          <span className="text-sm font-medium text-platinum">Extensiones</span>
+          <div className="flex items-center p-0.5 rounded-lg bg-white/[0.04] border border-white/[0.07]">
+            {([["terminal", "Terminal"], ["tools", "Herramientas"]] as const).map(([id, label]) => (
+              <button
+                key={id}
+                onClick={() => setTab(id)}
+                className={cn("h-7 px-3 rounded-md text-xs", tab === id ? "bg-white/[0.1] text-platinum" : "text-muted hover:text-chrome")}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
+      {tab === "terminal" ? (
+        <div className="flex-1 min-h-0 p-5">
+          <TerminalPanel />
+        </div>
+      ) : (
       <ScrollArea className="flex-1">
         <div className="p-5 flex flex-col gap-6">
 
@@ -138,6 +154,7 @@ export function ExtensionsPage() {
 
         </div>
       </ScrollArea>
+      )}
     </div>
   );
 }

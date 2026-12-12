@@ -29,6 +29,12 @@ fn api_spec(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
         "xai-api" => ("https://api.x.ai/v1/models", "authorization", "Bearer "),
         "groq-api" => ("https://api.groq.com/openai/v1/models", "authorization", "Bearer "),
         "mistral-api" => ("https://api.mistral.ai/v1/models", "authorization", "Bearer "),
+        // NVIDIA's model list is public, so the key is checked with a 1-token completion instead.
+        "nvidia-api" => ("https://integrate.api.nvidia.com/v1/chat/completions", "authorization", "Bearer "),
+        "cerebras-api" => ("https://api.cerebras.ai/v1/models", "authorization", "Bearer "),
+        "together-api" => ("https://api.together.xyz/v1/models", "authorization", "Bearer "),
+        "fireworks-api" => ("https://api.fireworks.ai/inference/v1/models", "authorization", "Bearer "),
+        "huggingface-api" => ("https://huggingface.co/api/whoami-v2", "authorization", "Bearer "),
         _ => return None,
     })
 }
@@ -77,12 +83,22 @@ pub async fn connect_api_key(app: tauri::AppHandle, provider_id: String, key: St
         .timeout(std::time::Duration::from_secs(15))
         .build()
         .unwrap_or_default();
-    let mut req = client.get(url).header(header, format!("{prefix}{key}"));
+    let mut req = if base == "nvidia-api" {
+        client.post(url).json(&serde_json::json!({
+            "model": "meta/llama-3.1-8b-instruct", "max_tokens": 1,
+            "messages": [{ "role": "user", "content": "hi" }]
+        }))
+    } else {
+        client.get(url)
+    }
+    .header(header, format!("{prefix}{key}"));
     if base == "anthropic-api" {
         req = req.header("anthropic-version", "2023-06-01");
     }
     match req.send().await {
         Ok(r) if r.status().is_success() => {}
+        // A non-auth error on the probe (model busy, rate limit) still proves the key was accepted.
+        Ok(r) if base == "nvidia-api" && !matches!(r.status().as_u16(), 401 | 403) => {}
         Ok(r) if r.status().as_u16() == 401 || r.status().as_u16() == 403 => {
             return fail("La API key no es válida o no tiene permisos");
         }
@@ -336,7 +352,7 @@ mod tests {
 
     #[test]
     fn every_api_provider_has_a_spec() {
-        for id in ["anthropic-api", "openai-api", "gemini-api", "openrouter", "deepseek-api", "xai-api", "groq-api", "mistral-api"] {
+        for id in ["anthropic-api", "openai-api", "gemini-api", "openrouter", "deepseek-api", "xai-api", "groq-api", "mistral-api", "nvidia-api", "cerebras-api", "together-api", "fireworks-api", "huggingface-api"] {
             assert!(api_spec(id).is_some(), "{id}");
         }
         assert!(api_spec("ollama").is_none());

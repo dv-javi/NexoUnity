@@ -9,14 +9,25 @@ import { PROVIDER_ORGS, type ConnectionDef, type ProviderOrg } from "@/lib/provi
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useUsage } from "@/components/usage/UsageMeter";
 import { ipc } from "@/lib/ipc";
+import { open as openUrl } from "@tauri-apps/plugin-shell";
 import { cn } from "@/lib/utils";
 import type { DetectedProvider, ProviderAccount, ProviderUsage } from "@/types";
 
 const MAX = 5;
-type FilterTab = "mine" | "all" | "connected" | "cloud" | "local" | "gateway";
-const FILTER_LABELS: Record<FilterTab, string> = {
-  mine: "Mis proveedores", all: "Todos", connected: "Conectados", cloud: "Nube", local: "Local", gateway: "Gateway",
-};
+type FilterTab = "mine" | "all" | "connected";
+const FILTER_LABELS: Record<FilterTab, string> = { mine: "Mis proveedores", all: "Todos", connected: "Conectados" };
+/** Cuentas = sign in with your account; API keys = paste a key; Local = servers on this Mac. */
+type Mode = "accounts" | "keys" | "local";
+const MODE_LABELS: Record<Mode, string> = { accounts: "Cuentas", keys: "API keys", local: "Local" };
+
+const accountConnOf = (org: ProviderOrg) => org.connections.find((c) => c.type === "oauth" || c.type === "cli");
+const keyConnOf = (org: ProviderOrg) => org.connections.find((c) => c.type === "api_key");
+const localConnOf = (org: ProviderOrg) => org.connections.find((c) => c.type === "local");
+function inMode(org: ProviderOrg, mode: Mode) {
+  if (mode === "accounts") return !!accountConnOf(org) || !!keyConnOf(org)?.signIn;
+  if (mode === "keys") return !!keyConnOf(org);
+  return !!localConnOf(org);
+}
 const ACCOUNT_BRAND: Record<string, string> = { "claude-code": "Claude", codex: "ChatGPT", "gemini-cli": "Google", openrouter: "OpenRouter" };
 const LOCAL_STATUS_ID: Record<string, string> = { ollama: "ollama", "omni-route": "omni-route" };
 
@@ -31,6 +42,7 @@ export function AccountsPage() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterTab>("mine");
+  const [mode, setMode] = useState<Mode>("accounts");
   const [addingKey, setAddingKey] = useState<ConnectionDef | null>(null);
   const accountId = useAuthStore((s) => activeAccountId(s));
 
@@ -59,12 +71,12 @@ export function AccountsPage() {
   const connectedCount = PROVIDER_ORGS.filter(isConnected).length;
 
   const orgs = PROVIDER_ORGS.filter((org) => {
+    if (!inMode(org, mode)) return false;
     const q = search.toLowerCase();
     if (q && !org.displayName.toLowerCase().includes(q)) return false;
     if (filter === "all") return true;
     if (filter === "mine") return mine.length === 0 || mine.includes(org.id);
-    if (filter === "connected") return isConnected(org);
-    return org.category === filter;
+    return isConnected(org);
   });
 
   return (
@@ -86,6 +98,20 @@ export function AccountsPage() {
       </div>
 
       <div className="flex-shrink-0 flex items-center gap-3 px-6 py-3 border-b border-white/[0.04]">
+        <div className="flex items-center p-0.5 rounded-xl bg-white/[0.04] border border-white/[0.08]">
+          {(Object.keys(MODE_LABELS) as Mode[]).map((m) => (
+            <button
+              key={m}
+              onClick={() => setMode(m)}
+              className={cn(
+                "h-8 px-4 rounded-lg text-xs font-medium transition-colors",
+                mode === m ? "bg-[#F2F2F2] text-black" : "text-muted hover:text-chrome",
+              )}
+            >
+              {MODE_LABELS[m]}
+            </button>
+          ))}
+        </div>
         <div className="relative">
           <Search size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
@@ -122,11 +148,11 @@ export function AccountsPage() {
             >
               <ProviderCard
                 org={org}
+                mode={mode}
                 accounts={accounts}
                 keyIds={keyIds}
                 usage={usage}
                 detectedMap={detectedMap}
-                connected={isConnected(org)}
                 mine={mine.includes(org.id)}
                 onToggleMine={accountId ? () => toggleMine.mutate(org.id) : undefined}
                 onAddKey={setAddingKey}
@@ -148,14 +174,14 @@ export function AccountsPage() {
 // ── Card ───────────────────────────────────────────────────────────────────
 
 function ProviderCard({
-  org, accounts, keyIds, usage, detectedMap, connected, mine, onToggleMine, onAddKey,
+  org, mode, accounts, keyIds, usage, detectedMap, mine, onToggleMine, onAddKey,
 }: {
   org: ProviderOrg;
+  mode: Mode;
   accounts: ProviderAccount[];
   keyIds: string[];
   usage: ProviderUsage[];
   detectedMap: Record<string, DetectedProvider>;
-  connected: boolean;
   mine: boolean;
   onToggleMine?: () => void;
   onAddKey: (c: ConnectionDef) => void;
@@ -164,11 +190,14 @@ function ProviderCard({
   const [error, setError] = useState<string | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ["providers"] });
 
-  const accountConn = org.connections.find((c) => c.type === "oauth" || c.type === "cli");
-  const keyConn = org.connections.find((c) => c.type === "api_key");
-  const localConn = org.connections.find((c) => c.type === "local");
+  // Each mode shows only its own kind of connection.
+  const accountConn = mode === "accounts" ? accountConnOf(org) : undefined;
+  const keyConn = keyConnOf(org);
+  const localConn = mode === "local" ? localConnOf(org) : undefined;
   const orgAccounts = accounts.filter((a) => a.providerId === accountConn?.id);
-  const orgKeys = keyConn ? keyIds.filter((k) => k.split(":")[0] === keyConn.id) : [];
+  const allKeys = keyConn ? keyIds.filter((k) => k.split(":")[0] === keyConn.id) : [];
+  // OpenRouter sign-in creates keys, so they are its accounts.
+  const orgKeys = mode === "keys" || (mode === "accounts" && keyConn?.signIn) ? allKeys : [];
   const brand = ACCOUNT_BRAND[accountConn?.id ?? keyConn?.id ?? ""] ?? org.displayName;
 
   const act = useMutation({
@@ -187,6 +216,7 @@ function ProviderCard({
   const pending = act.isPending ? act.variables?.kind : undefined;
 
   const total = orgAccounts.length + orgKeys.length;
+  const live = total > 0 || (!!localConn && !!detectedMap[localConn.id]?.detected);
   const summary = localConn
     ? detectedMap[localConn.id]?.detected ? "Servidor local activo" : "Servidor local apagado"
     : total === 0
@@ -198,7 +228,7 @@ function ProviderCard({
     <div
       className={cn(
         "h-full flex flex-col rounded-2xl border transition-colors",
-        connected ? "border-white/[0.12] bg-gradient-to-b from-white/[0.045] to-white/[0.015]" : "border-white/[0.06] bg-white/[0.015]",
+        live ? "border-white/[0.12] bg-gradient-to-b from-white/[0.045] to-white/[0.015]" : "border-white/[0.06] bg-white/[0.015]",
       )}
     >
       {/* Header */}
@@ -212,7 +242,7 @@ function ProviderCard({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className="text-sm font-medium text-platinum truncate">{org.displayName}</span>
-            {connected && <span className="w-1.5 h-1.5 rounded-full bg-success flex-shrink-0" />}
+            {live && <span className="w-1.5 h-1.5 rounded-full bg-success flex-shrink-0" />}
           </div>
           <p className="text-2xs text-muted">{summary}</p>
         </div>
@@ -272,7 +302,11 @@ function ProviderCard({
           />
         )}
         {total === 0 && !localConn && (
-          <p className="px-2 py-3 text-2xs text-muted">Añade una cuenta o una API key para usar {org.displayName}.</p>
+          <p className="px-2 py-3 text-2xs text-muted">
+            {mode === "accounts"
+              ? `Inicia sesión con tu cuenta de ${brand}. Puedes añadir hasta ${MAX}.`
+              : `Entra en la consola de ${org.displayName}, crea una clave y pégala aquí. Hasta ${MAX}.`}
+          </p>
         )}
       </div>
 
@@ -293,7 +327,7 @@ function ProviderCard({
             {orgAccounts.length ? `Otra cuenta de ${brand}` : `Continuar con ${brand}`}
           </CardButton>
         )}
-        {keyConn?.signIn && (
+        {keyConn?.signIn && mode === "accounts" && (
           <CardButton
             primary
             busy={pending === "orLogin"}
@@ -303,9 +337,14 @@ function ProviderCard({
             {orgKeys.length ? "Otra cuenta" : `Continuar con ${brand}`}
           </CardButton>
         )}
-        {keyConn && (
+        {keyConn && mode === "keys" && keyConn.keysUrl && (
+          <CardButton primary onClick={() => void openUrl(keyConn.keysUrl!)}>
+            Obtener API key
+          </CardButton>
+        )}
+        {keyConn && mode === "keys" && (
           <CardButton disabled={act.isPending || orgKeys.length >= MAX} onClick={() => onAddKey(keyConn)}>
-            <KeyRound size={12} /> API key
+            <KeyRound size={12} /> Pegar API key
           </CardButton>
         )}
         {localConn && (
