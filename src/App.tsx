@@ -15,6 +15,7 @@ import { TasksPage } from "@/pages/TasksPage";
 import { ContextPage } from "@/pages/ContextPage";
 import { IntelligencePage } from "@/pages/IntelligencePage";
 import { AgentsPage } from "@/pages/AgentsPage";
+import { ExtensionsPage } from "@/pages/ExtensionsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
@@ -103,6 +104,7 @@ function PageRouter({ section }: { section: NavSection }) {
     case "context":      return <ContextPage />;
     case "intelligence": return <IntelligencePage />;
     case "agents":       return <AgentsPage />;
+    case "extensions":   return <ExtensionsPage />;
     case "settings":     return <SettingsPage />;
     default:          return <PlaceholderPage section={section} />;
   }
