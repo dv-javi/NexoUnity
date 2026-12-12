@@ -13,6 +13,8 @@ import { AnalyticsPage } from "@/pages/AnalyticsPage";
 import { MCPPage } from "@/pages/MCPPage";
 import { TasksPage } from "@/pages/TasksPage";
 import { ContextPage } from "@/pages/ContextPage";
+import { IntelligencePage } from "@/pages/IntelligencePage";
+import { AgentsPage } from "@/pages/AgentsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
@@ -98,8 +100,10 @@ function PageRouter({ section }: { section: NavSection }) {
     case "analytics": return <AnalyticsPage />;
     case "mcp":       return <MCPPage />;
     case "tasks":     return <TasksPage />;
-    case "context":   return <ContextPage />;
-    case "settings":  return <SettingsPage />;
+    case "context":      return <ContextPage />;
+    case "intelligence": return <IntelligencePage />;
+    case "agents":       return <AgentsPage />;
+    case "settings":     return <SettingsPage />;
     default:          return <PlaceholderPage section={section} />;
   }
 }
