@@ -15,10 +15,11 @@ import type { DetectedProvider, ProviderAccount, ProviderUsage } from "@/types";
 
 const MAX = 5;
 /** Cuentas = sign in with your account; API keys = paste a key; Local = servers on this Mac. */
-type Mode = "accounts" | "keys" | "local";
+type Mode = "mine" | "accounts" | "keys" | "local";
 const MODES: { id: Mode; label: string; hint: string }[] = [
-  { id: "accounts", label: "Cuentas", hint: "Inicia sesión con tu cuenta y usa tu plan (Plus, Pro…). Hasta 5 cuentas por proveedor." },
-  { id: "keys", label: "API keys", hint: "Pago por uso con una clave de la consola del proveedor. Se guardan solo en el Llavero. Hasta 5 por proveedor." },
+  { id: "mine", label: "Mis cuentas", hint: "Todo lo que ya tienes conectado: cuentas, API keys y servidores locales. Desde aquí puedes añadir más." },
+  { id: "accounts", label: "OAuth", hint: "Inicia sesión con tu cuenta y usa tu plan (Plus, Pro…). Hasta 5 cuentas por proveedor." },
+  { id: "keys", label: "API key", hint: "Pago por uso con una clave de la consola del proveedor. Se guardan solo en el Llavero. Hasta 5 por proveedor." },
   { id: "local", label: "Local", hint: "Modelos que corren en este Mac, sin internet ni cuenta." },
 ];
 
@@ -26,6 +27,7 @@ const accountConnOf = (org: ProviderOrg) => org.connections.find((c) => c.type =
 const keyConnOf = (org: ProviderOrg) => org.connections.find((c) => c.type === "api_key");
 const localConnOf = (org: ProviderOrg) => org.connections.find((c) => c.type === "local");
 function inMode(org: ProviderOrg, mode: Mode) {
+  if (mode === "mine") return true;
   if (mode === "accounts") return !!accountConnOf(org) || !!keyConnOf(org)?.signIn;
   if (mode === "keys") return !!keyConnOf(org);
   return !!localConnOf(org);
@@ -45,7 +47,7 @@ function nextKeyId(base: string, keyIds: string[]) {
 export function AccountsPage() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
-  const [mode, setMode] = useState<Mode>("accounts");
+  const [picked, setPicked] = useState<Mode | null>(null);
   const [addingKey, setAddingKey] = useState<ConnectionDef | null>(null);
   const accountId = useAuthStore((s) => activeAccountId(s));
 
@@ -66,8 +68,9 @@ export function AccountsPage() {
   const { data: usage = [] } = useUsage();
   const detectedMap: Record<string, DetectedProvider> = Object.fromEntries(detected.map((p) => [p.id, p]));
 
-  /** Whether the provider has something connected in this view. */
-  const liveIn = (org: ProviderOrg, m: Mode) => {
+  /** Whether the provider has something connected of this kind ("mine": of any kind). */
+  const liveIn = (org: ProviderOrg, m: Mode): boolean => {
+    if (m === "mine") return (["accounts", "keys", "local"] as Mode[]).some((k) => inMode(org, k) && liveIn(org, k));
     if (m === "local") return !!detectedMap[localConnOf(org)?.id ?? ""]?.detected;
     const acc = accountConnOf(org);
     const key = keyConnOf(org);
@@ -75,15 +78,16 @@ export function AccountsPage() {
     if (m === "accounts") return accounts.some((a) => a.providerId === acc?.id) || (!!key?.signIn && keys);
     return keys;
   };
-  const counts = Object.fromEntries(
-    MODES.map(({ id }) => [id, PROVIDER_ORGS.filter((o) => inMode(o, id) && liveIn(o, id)).length]),
-  ) as Record<Mode, number>;
+  // A provider already in use leaves its section and lives in "Mis cuentas".
+  const used = PROVIDER_ORGS.filter((o) => liveIn(o, "mine"));
+  const inTab = (o: ProviderOrg, m: Mode) => (m === "mine" ? liveIn(o, "mine") : inMode(o, m) && !used.includes(o));
+  const counts = Object.fromEntries(MODES.map(({ id }) => [id, PROVIDER_ORGS.filter((o) => inTab(o, id)).length])) as Record<Mode, number>;
+  const mode: Mode = picked ?? (used.length ? "mine" : "accounts");
+  const setMode = setPicked;
   const q = search.toLowerCase();
-  const visible = PROVIDER_ORGS.filter((o) => inMode(o, mode) && (!q || o.displayName.toLowerCase().includes(q)))
-    // starred ("mis proveedores") first
+  const visible = PROVIDER_ORGS.filter((o) => inTab(o, mode) && (!q || o.displayName.toLowerCase().includes(q)))
+    // starred first
     .sort((x, y) => Number(mine.includes(y.id)) - Number(mine.includes(x.id)));
-  const connected = visible.filter((o) => liveIn(o, mode));
-  const available = visible.filter((o) => !liveIn(o, mode));
   const card = (org: ProviderOrg, i: number) => (
     <motion.div
       key={org.id}
@@ -158,25 +162,14 @@ export function AccountsPage() {
       <ScrollArea className="flex-1">
         <div className="px-8 py-6 space-y-8">
           <p className="text-xs text-muted -mt-1">{MODES.find((m) => m.id === mode)!.hint}</p>
-          {connected.length > 0 && (
-            <section className="space-y-3">
-              <h2 className="text-2xs uppercase tracking-wider text-muted">Conectados · {connected.length}</h2>
-              <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
-                {connected.map(card)}
-              </div>
-            </section>
+          <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
+            {visible.map(card)}
+          </div>
+          {visible.length === 0 && (
+            <p className="text-xs text-muted">
+              {q ? `Ningún proveedor coincide con «${search}».` : mode === "mine" ? "Aún no has conectado nada. Empieza en OAuth o API key." : "Ya usas todos los de esta sección: están en Mis cuentas."}
+            </p>
           )}
-          {available.length > 0 && (
-            <section className="space-y-3">
-              <h2 className="text-2xs uppercase tracking-wider text-muted">
-                {connected.length ? "Añadir otro" : "Disponibles"} · {available.length}
-              </h2>
-              <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
-                {available.map((o, i) => card(o, i + connected.length))}
-              </div>
-            </section>
-          )}
-          {visible.length === 0 && <p className="text-xs text-muted">Ningún proveedor coincide con «{search}».</p>}
         </div>
       </ScrollArea>
 
@@ -205,13 +198,14 @@ function ProviderCard({
   const refresh = () => qc.invalidateQueries({ queryKey: ["providers"] });
 
   // Each mode shows only its own kind of connection.
-  const accountConn = mode === "accounts" ? accountConnOf(org) : undefined;
+  const all = mode === "mine";
+  const accountConn = mode === "accounts" || all ? accountConnOf(org) : undefined;
   const keyConn = keyConnOf(org);
-  const localConn = mode === "local" ? localConnOf(org) : undefined;
+  const localConn = mode === "local" || all ? localConnOf(org) : undefined;
   const orgAccounts = accounts.filter((a) => a.providerId === accountConn?.id);
   const allKeys = keyConn ? keyIds.filter((k) => k.split(":")[0] === keyConn.id) : [];
   // OpenRouter sign-in creates keys, so they are its accounts.
-  const orgKeys = mode === "keys" || (mode === "accounts" && keyConn?.signIn) ? allKeys : [];
+  const orgKeys = all || mode === "keys" || (mode === "accounts" && keyConn?.signIn) ? allKeys : [];
   const brand = ACCOUNT_BRAND[accountConn?.id ?? keyConn?.id ?? ""] ?? org.displayName;
 
   const act = useMutation({
@@ -341,7 +335,7 @@ function ProviderCard({
             {orgAccounts.length ? `Otra cuenta de ${brand}` : `Continuar con ${brand}`}
           </CardButton>
         )}
-        {keyConn?.signIn && mode === "accounts" && (
+        {keyConn?.signIn && (mode === "accounts" || all) && (
           <CardButton
             primary
             busy={pending === "orLogin"}
@@ -356,7 +350,7 @@ function ProviderCard({
             Obtener API key
           </CardButton>
         )}
-        {keyConn && mode === "keys" && (
+        {keyConn && (mode === "keys" || all) && (
           <CardButton disabled={act.isPending || orgKeys.length >= MAX} onClick={() => onAddKey(keyConn)}>
             <KeyRound size={12} /> Pegar API key
           </CardButton>
