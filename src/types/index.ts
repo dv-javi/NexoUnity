@@ -222,3 +222,21 @@ export interface AuthUser {
   name: string | null;
   avatar: string | null;
 }
+
+// ── Plan usage ─────────────────────────────────────────────────────────────
+
+export interface UsageWindow {
+  label: string;
+  usedPercent: number;
+  /** Unix seconds; null when unknown or already reset. */
+  resetsAt: number | null;
+}
+
+export interface ProviderUsage {
+  providerId: string;
+  name: string;
+  plan: string | null;
+  windows: UsageWindow[];
+  spend: string | null;
+  asOf: number | null;
+}

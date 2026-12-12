@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  ProviderUsage,
   AuthUser,
   DetectedProvider,
   ProviderStatus,
@@ -93,6 +94,8 @@ export const ipc = {
     connectedKeys: () => invoke<string[]>("list_connected_keys"),
     /** OpenRouter sign-in in the secure sheet; the issued key goes to the Keychain. */
     connectOpenRouter: () => invoke<ConnectResult>("connect_openrouter_oauth"),
+    /** Plan limits (5 h / weekly…) and spend per provider. */
+    usage: () => invoke<ProviderUsage[]>("provider_usage"),
     openCliLogin: (providerId: string) =>
       invoke<ConnectResult>("open_cli_login", { providerId }),
   },

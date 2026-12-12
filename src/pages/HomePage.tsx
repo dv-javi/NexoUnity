@@ -1,105 +1,65 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowUp, Paperclip, FolderOpen, ChevronDown,
-  History, Zap,
-} from "lucide-react";
+import { ArrowUp, Paperclip, FolderOpen, ChevronDown, History, Zap, Plug } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/stores/app";
 import { ipc } from "@/lib/ipc";
-import { BrandWordmark } from "@/components/ui/brand-wordmark";
+import { useAuthStore } from "@/stores/auth";
+import { useUsage, UsageBlock } from "@/components/usage/UsageMeter";
+import type { NavSection } from "@/types";
 
 function greeting(): string {
   const h = new Date().getHours();
-  if (h < 12) return "Good morning";
-  if (h < 18) return "Good afternoon";
-  return "Good evening";
+  if (h < 6) return "Buenas noches";
+  if (h < 13) return "Buenos días";
+  if (h < 20) return "Buenas tardes";
+  return "Buenas noches";
 }
 
 // ── HomePage ───────────────────────────────────────────────────────────────
 
 export function HomePage() {
   return (
-    <div className="flex flex-col h-full overflow-hidden" style={{ background: "#000000" }}>
-      <PageHeader />
-      <div className="flex-1 overflow-hidden">
-        <CommandCenter />
-      </div>
-    </div>
-  );
-}
-
-function PageHeader() {
-  return (
-    <div
-      className="flex-shrink-0 flex items-center justify-between px-5"
-      style={{ height: 40, borderBottom: "1px solid rgba(255,255,255,0.04)" }}
-    >
-      <span className="label-industrial">NEXO UNITY</span>
-      <div className="flex items-center gap-2">
-        <div className="status-dot status-dot-connected" />
-        <span className="font-mono text-2xs text-muted">{greeting()}</span>
-      </div>
-    </div>
-  );
-}
-
-// ── Command Center ─────────────────────────────────────────────────────────
-
-function CommandCenter() {
-  return (
-    <div className="flex flex-col h-full overflow-hidden">
-      <div className="flex-1 flex flex-col items-center justify-center px-6 py-8 overflow-y-auto">
-        <div className="w-full max-w-[640px] flex flex-col gap-8">
-          <NexoIdentity />
-
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          >
+    <div className="relative flex flex-col h-full overflow-hidden bg-black">
+      {/* soft top glow so the page has depth without decoration */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-[420px]"
+        style={{ background: "radial-gradient(60% 100% at 50% 0%, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0) 70%)" }}
+      />
+      <div className="relative flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-[680px] px-6 pt-[12vh] pb-10 flex flex-col gap-9">
+          <Hero />
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}>
             <Composer />
           </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5, delay: 0.4 }}
-          >
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, delay: 0.25 }} className="flex flex-col gap-9">
             <QuickAccess />
+            <UsageOverview />
           </motion.div>
         </div>
       </div>
-
       <BottomStatusBar />
     </div>
   );
 }
 
-function NexoIdentity() {
+function Hero() {
+  const user = useAuthStore((s) => s.user);
+  const first = user?.name?.split(" ")[0];
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-      className="flex flex-col items-center gap-3"
+      className="flex flex-col items-center text-center gap-4"
     >
-      <img
-        src="/assets/nexo-n-logo.png"
-        alt="Nexo"
-        className="select-none"
-        draggable={false}
-        style={{ width: 72, height: 72 }}
-      />
-
-      <div className="flex flex-col items-center gap-1.5">
-        <BrandWordmark width={260} variant="gradient" className="select-none" />
-        <div className="flex items-center gap-3">
-          <div className="h-px flex-1" style={{ background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.1))" }} />
-          <span className="label-industrial">UNIVERSAL AI ORCHESTRATION</span>
-          <div className="h-px flex-1" style={{ background: "linear-gradient(90deg, rgba(255,255,255,0.1), transparent)" }} />
-        </div>
+      <img src="/assets/nexo-n-mark.png" alt="" className="w-11 h-11 object-contain select-none" draggable={false} />
+      <div className="space-y-1.5">
+        <h1 className="text-[26px] leading-tight font-semibold tracking-tight text-platinum">
+          {greeting()}{first ? `, ${first}` : ""}
+        </h1>
+        <p className="text-sm text-muted">¿En qué trabajamos hoy?</p>
       </div>
     </motion.div>
   );
@@ -145,7 +105,7 @@ function Composer() {
   return (
     <form onSubmit={handleSubmit}>
       <div
-        className="relative rounded-lg transition-all duration-200"
+        className="relative rounded-xl transition-all duration-200"
         style={{
           background: "#0C0C0C",
           border: focused
@@ -163,7 +123,7 @@ function Composer() {
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onKeyDown={handleKeyDown}
-          placeholder="Start a session, ask anything, or describe a task…"
+          placeholder="Describe una tarea, pregunta algo o inicia una sesión…"
           rows={3}
           className="w-full resize-none bg-transparent px-4 pt-4 pb-3 text-sm text-platinum placeholder:text-muted outline-none leading-relaxed min-h-[80px] max-h-[200px]"
         />
@@ -173,8 +133,8 @@ function Composer() {
           style={{ borderTop: "1px solid rgba(255,255,255,0.04)" }}
         >
           <div className="flex items-center gap-1 flex-1 min-w-0">
-            <ComposerButton icon={<Paperclip size={12} />} label="Attach" />
-            <ComposerButton icon={<FolderOpen size={12} />} label="No Workspace" chevron />
+            <ComposerButton icon={<Paperclip size={12} />} label="Adjuntar" />
+            <ComposerButton icon={<FolderOpen size={12} />} label="Sin workspace" chevron onClick={() => setActiveSection("workspace")} />
           </div>
 
           <div className="flex items-center gap-2 flex-shrink-0">
@@ -214,7 +174,7 @@ function Composer() {
       </div>
 
       <div className="mt-1.5 flex justify-end pr-1">
-        <span className="font-mono text-2xs" style={{ color: "rgba(255,255,255,0.15)" }}>⌘↵ send</span>
+        <span className="text-2xs text-white/20">⌘↵ para enviar</span>
       </div>
     </form>
   );
@@ -244,37 +204,56 @@ function ComposerButton({
 // ── Quick Access ───────────────────────────────────────────────────────────
 
 function QuickAccess() {
-  const QUICK_ACTIONS = [
-    { label: "New Agent Session", icon: <Zap size={11} />, primary: true },
-    { label: "Recent Sessions",   icon: <History size={11} />, primary: false },
-    { label: "Browse Workspaces", icon: <FolderOpen size={11} />, primary: false },
+  const setActiveSection = useAppStore((s) => s.setActiveSection);
+  const actions: { label: string; hint: string; icon: React.ReactNode; to: NavSection }[] = [
+    { label: "Nueva sesión", hint: "Habla con un agente", icon: <Zap size={14} />, to: "workspace" },
+    { label: "Sesiones", hint: "Retoma donde lo dejaste", icon: <History size={14} />, to: "sessions" },
+    { label: "Proveedores", hint: "Cuentas y API keys", icon: <Plug size={14} />, to: "accounts" },
   ];
-
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <span className="label-industrial">QUICK ACTIONS</span>
-        <div className="flex-1 h-px" style={{ background: "rgba(255,255,255,0.04)" }} />
-      </div>
-      <div className="flex gap-2">
-        {QUICK_ACTIONS.map((action) => (
-          <button
-            key={action.label}
-            className="flex items-center gap-2 px-3 py-2 rounded text-xs transition-all hover:opacity-80"
-            style={{
-              background: action.primary ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.03)",
-              border: action.primary ? "1px solid rgba(255,255,255,0.1)" : "1px solid rgba(255,255,255,0.05)",
-              color: action.primary ? "#C7C7C7" : "#6B6B6B",
-            }}
-          >
-            <span style={{ color: action.primary ? "#A8A8A8" : "#6B6B6B" }}>
-              {action.icon}
-            </span>
-            {action.label}
-          </button>
-        ))}
-      </div>
+    <div className="grid grid-cols-3 gap-2.5">
+      {actions.map((a) => (
+        <button
+          key={a.label}
+          onClick={() => setActiveSection(a.to)}
+          className="group text-left rounded-xl px-3.5 py-3 border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.045] hover:border-white/[0.12] transition-colors"
+        >
+          <span className="text-white/45 group-hover:text-white/80 transition-colors">{a.icon}</span>
+          <p className="mt-2.5 text-xs font-medium text-chrome">{a.label}</p>
+          <p className="text-2xs text-muted mt-0.5">{a.hint}</p>
+        </button>
+      ))}
     </div>
+  );
+}
+
+// ── Usage ──────────────────────────────────────────────────────────────────
+
+function UsageOverview() {
+  const { data = [], isLoading } = useUsage();
+  const setActiveSection = useAppStore((s) => s.setActiveSection);
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex items-center justify-between">
+        <span className="text-xs text-muted">Uso de tus planes</span>
+        <button onClick={() => setActiveSection("accounts")} className="text-2xs text-muted hover:text-chrome">
+          Gestionar →
+        </button>
+      </div>
+      {data.length ? (
+        <div className="grid gap-2.5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))" }}>
+          {data.map((u) => (
+            <div key={u.providerId} className="rounded-xl p-4 border border-white/[0.06] bg-white/[0.02]">
+              <UsageBlock u={u} />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-xl px-4 py-4 border border-dashed border-white/[0.08] text-xs text-muted">
+          {isLoading ? "Leyendo tu uso…" : "Inicia sesión con ChatGPT o conecta OpenRouter en Proveedores para ver tus límites de 5 horas, semanales y el gasto diario."}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -286,21 +265,16 @@ function BottomStatusBar() {
     queryFn: () => ipc.providers.detect(),
     staleTime: 60_000,
   });
-  const connected = providers.filter((p) => p.detected).length;
+  const { data: keys = [] } = useQuery({ queryKey: ["providers", "keys"], queryFn: ipc.providers.connectedKeys });
+  const connected = providers.filter((p) => p.detected).length + keys.length;
 
   return (
-    <div
-      className="flex-shrink-0 flex items-center justify-between px-5"
-      style={{
-        height: 32,
-        borderTop: "1px solid rgba(255,255,255,0.04)",
-        background: "#000000",
-      }}
-    >
-      <div className="flex items-center gap-4">
-        <span className="font-mono text-2xs text-muted">{connected} provider{connected !== 1 ? "s" : ""} detected</span>
-      </div>
-      <span className="label-industrial">ONE INTERFACE. EVERY INTELLIGENCE.</span>
+    <div className="relative flex-shrink-0 flex items-center justify-between px-5 h-8 border-t border-white/[0.05]">
+      <span className="flex items-center gap-2 text-2xs text-muted">
+        <span className={cn("w-1.5 h-1.5 rounded-full", connected ? "bg-success" : "bg-white/20")} />
+        {connected} {connected === 1 ? "proveedor conectado" : "proveedores conectados"}
+      </span>
+      <span className="text-2xs text-white/25">One interface. Every intelligence.</span>
     </div>
   );
 }

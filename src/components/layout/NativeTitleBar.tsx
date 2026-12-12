@@ -1,6 +1,7 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useSignOut } from "@/components/auth/useSignOut";
 import { useAuthStore } from "@/stores/auth";
+import { UsageMeter } from "@/components/usage/UsageMeter";
 import { useCallback } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { PanelLeft, PanelLeftClose } from "lucide-react";
@@ -9,18 +10,18 @@ import { useAppStore, getActiveModule } from "@/stores/app";
 import type { NavSection } from "@/types";
 
 const SECTION_TITLES: Record<NavSection, string> = {
-  home:         "",
+  home:         "Inicio",
   workspace:    "Workspace",
-  sessions:     "Sessions",
-  agents:       "Agents",
-  accounts:     "Provider Network",
-  extensions:   "Extensions",
-  context:      "Context Engine",
-  intelligence: "Model Routing",
-  tasks:        "Tasks",
+  sessions:     "Sesiones",
+  agents:       "Agentes",
+  accounts:     "Proveedores",
+  extensions:   "Extensiones",
+  context:      "Contexto",
+  intelligence: "Enrutado de modelos",
+  tasks:        "Tareas",
   mcp:          "MCP",
-  analytics:    "Analytics",
-  settings:     "Settings",
+  analytics:    "Analítica",
+  settings:     "Ajustes",
 };
 
 export function NativeTitleBar() {
@@ -35,74 +36,36 @@ export function NativeTitleBar() {
     void getCurrentWindow().startDragging().catch(() => {});
   }, []);
 
-  const title = SECTION_TITLES[activeSection];
-
   return (
     <div
-      className="relative flex items-center h-11 w-full flex-shrink-0 select-none overflow-hidden"
-      style={{ background: "#000000", borderBottom: "1px solid rgba(255,255,255,0.05)" }}
+      className="relative flex items-center h-11 w-full flex-shrink-0 select-none"
+      style={{ background: "linear-gradient(180deg, #0A0A0A 0%, #050505 100%)", borderBottom: "1px solid rgba(255,255,255,0.06)" }}
       onMouseDown={handleMouseDown}
     >
-      {/* ── Left zone ── */}
-      <div
-        data-no-drag
-        className="relative z-10 flex items-center gap-1.5 flex-shrink-0 pl-[var(--traffic-light-offset)]"
-      >
+      <div className="flex items-center gap-2 flex-shrink-0 pl-[var(--traffic-light-offset)]">
         {panelToggleVisible && (
           <button
-            className={cn(
-              "ml-2 w-7 h-7 flex items-center justify-center rounded",
-              "text-white/30 hover:text-white/60 hover:bg-white/[0.06] transition-colors duration-100"
-            )}
+            data-no-drag
+            className="ml-1 w-7 h-7 flex items-center justify-center rounded-md text-white/35 hover:text-white/70 hover:bg-white/[0.06] transition-colors"
             onClick={() => setContextPanelOpen(!contextPanelOpen)}
+            title={contextPanelOpen ? "Ocultar panel" : "Mostrar panel"}
           >
-            {contextPanelOpen ? <PanelLeftClose size={13} /> : <PanelLeft size={13} />}
+            {contextPanelOpen ? <PanelLeftClose size={14} /> : <PanelLeft size={14} />}
           </button>
         )}
-
-        <div className={cn("flex items-center gap-1.5", !panelToggleVisible && "ml-2")}>
-          <span
-            className="font-display text-2xs font-semibold leading-none"
-            style={{ letterSpacing: "0.14em", color: "rgba(199,199,199,0.5)" }}
-          >
-            NEXO
-          </span>
-          <div className="w-px h-2.5" style={{ background: "rgba(255,255,255,0.12)" }} />
-          <span
-            className="font-display text-2xs font-semibold leading-none"
-            style={{ letterSpacing: "0.14em", color: "rgba(199,199,199,0.25)" }}
-          >
-            UNITY
-          </span>
+        <div className={cn("flex items-center gap-2 pointer-events-none", !panelToggleVisible && "ml-2")}>
+          <img src="/assets/nexo-n-mark.png" alt="" className="w-4 h-4 object-contain opacity-80" draggable={false} />
+          <span className="text-xs font-medium text-white/70">Nexo Unity</span>
+          <span className="text-xs text-white/20">/</span>
+          <span className="text-xs text-white/45">{SECTION_TITLES[activeSection]}</span>
         </div>
       </div>
 
-      {/* ── Center — section title ── */}
-      {title && (
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none">
-          <span className="text-xs text-white/22 tracking-[0.06em]">{title}</span>
-        </div>
-      )}
-
-      {/* ── Right zone ── */}
-      <div
-        data-no-drag
-        className="relative z-10 flex items-center gap-2.5 pr-4 ml-auto flex-shrink-0"
-      >
-        <SystemStatus />
+      <div data-no-drag className="flex items-center gap-2 pr-3 ml-auto flex-shrink-0">
+        <UsageMeter />
         <UserAvatar />
       </div>
     </div>
-  );
-}
-
-function SystemStatus() {
-  return (
-    <div
-      className="w-1.5 h-1.5 rounded-full"
-      style={{ background: "rgba(255,255,255,0.15)" }}
-      aria-hidden
-    />
   );
 }
 
@@ -113,7 +76,7 @@ function UserAvatar() {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
-        className="w-[22px] h-[22px] rounded-full overflow-hidden border border-white/[0.1] bg-white/[0.06] flex items-center justify-center flex-shrink-0 outline-none"
+        className="w-6 h-6 rounded-full overflow-hidden border border-white/[0.1] bg-white/[0.06] flex items-center justify-center flex-shrink-0 outline-none"
         title={label || "Cuenta"}
       >
         {user?.avatar ? (
