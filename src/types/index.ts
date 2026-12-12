@@ -240,3 +240,12 @@ export interface ProviderUsage {
   spend: string | null;
   asOf: number | null;
 }
+
+/** A signed-in account of a provider's official tool (Claude Code, Codex, Gemini CLI). */
+export interface ProviderAccount {
+  providerId: string;
+  slot: string;
+  email: string | null;
+  isDefault: boolean;
+  usage: ProviderUsage | null;
+}

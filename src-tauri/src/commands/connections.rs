@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use tauri::Manager;
 
 const SERVICE: &str = "com.nexoenvironment.harness";
+pub const MAX_PER_PROVIDER: usize = 5;
 
 #[derive(Debug, Serialize)]
 pub struct ConnectResult {
@@ -57,7 +58,15 @@ fn write_marker(app: &tauri::AppHandle, ids: &[String]) {
 #[tauri::command]
 pub async fn connect_api_key(app: tauri::AppHandle, provider_id: String, key: String) -> ConnectResult {
     let key = key.trim().to_string();
-    let Some((url, header, prefix)) = api_spec(&provider_id) else {
+    // Extra keys for the same provider are stored as "<id>:<slot>".
+    let base = provider_id.split(':').next().unwrap_or_default().to_string();
+    let existing = read_marker(&app);
+    if !existing.contains(&provider_id)
+        && existing.iter().filter(|i| i.split(':').next() == Some(base.as_str())).count() >= MAX_PER_PROVIDER
+    {
+        return fail(format!("Máximo {MAX_PER_PROVIDER} API keys por proveedor"));
+    }
+    let Some((url, header, prefix)) = api_spec(&base) else {
         return fail("Este proveedor no usa API key");
     };
     if key.is_empty() {
@@ -69,7 +78,7 @@ pub async fn connect_api_key(app: tauri::AppHandle, provider_id: String, key: St
         .build()
         .unwrap_or_default();
     let mut req = client.get(url).header(header, format!("{prefix}{key}"));
-    if provider_id == "anthropic-api" {
+    if base == "anthropic-api" {
         req = req.header("anthropic-version", "2023-06-01");
     }
     match req.send().await {
@@ -184,10 +193,11 @@ async fn openrouter_key(app: &tauri::AppHandle) -> anyhow::Result<Option<String>
 
 /// Signs in to OpenRouter in the secure sheet and stores the issued key like a pasted one.
 #[tauri::command]
-pub async fn connect_openrouter_oauth(app: tauri::AppHandle) -> ConnectResult {
+pub async fn connect_openrouter_oauth(app: tauri::AppHandle, provider_id: Option<String>) -> ConnectResult {
     tracing::info!("connect_openrouter_oauth");
+    let id = provider_id.filter(|i| i.split(':').next() == Some("openrouter")).unwrap_or_else(|| "openrouter".into());
     match openrouter_key(&app).await {
-        Ok(Some(key)) => connect_api_key(app, "openrouter".into(), key).await,
+        Ok(Some(key)) => connect_api_key(app, id, key).await,
         Ok(None) => fail("Inicio de sesión cancelado"),
         Err(e) => fail(e.to_string()),
     }
@@ -216,7 +226,7 @@ pub async fn list_connected_keys(app: tauri::AppHandle) -> Vec<String> {
 #[tauri::command]
 /// npm package, binary and headless login args per account sign-in. Gemini CLI has no
 /// headless login: it signs in on its first interactive run, so it still opens Terminal.
-fn account_tool(id: &str) -> Option<(&'static str, &'static str, &'static [&'static str])> {
+pub(crate) fn account_tool(id: &str) -> Option<(&'static str, &'static str, &'static [&'static str])> {
     Some(match id {
         "claude-code" => ("@anthropic-ai/claude-code", "claude", &["auth", "login"]),
         "codex" => ("@openai/codex", "codex", &["login"]),
@@ -225,13 +235,14 @@ fn account_tool(id: &str) -> Option<(&'static str, &'static str, &'static [&'sta
     })
 }
 
-fn which(bin: &str) -> bool {
+pub(crate) fn which(bin: &str) -> bool {
     std::process::Command::new("which").arg(bin).output().is_ok_and(|o| o.status.success())
 }
 
-async fn run(program: &str, args: &[&str], timeout_secs: u64) -> Result<(), String> {
+pub(crate) async fn run(program: &str, args: &[&str], envs: &[(&str, String)], timeout_secs: u64) -> Result<(), String> {
     let child = tokio::process::Command::new(program)
         .args(args)
+        .envs(envs.iter().map(|(k, v)| (*k, v.as_str())))
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -247,31 +258,6 @@ async fn run(program: &str, args: &[&str], timeout_secs: u64) -> Result<(), Stri
     }
     let err = String::from_utf8_lossy(&out.stderr);
     Err(err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("falló").trim().to_string())
-}
-
-/// "Iniciar sesión con tu cuenta": installs the provider's official tool if needed, then runs
-/// its own sign-in, which opens the provider's login page in the browser and returns when done.
-#[tauri::command]
-pub async fn account_login(provider_id: String) -> ConnectResult {
-    tracing::info!(provider = %provider_id, "account_login");
-    let Some((pkg, bin, args)) = account_tool(&provider_id) else {
-        return fail("Este proveedor no tiene inicio de sesión con cuenta");
-    };
-    if !which(bin) {
-        if !which("npm") {
-            return fail("Falta Node.js para instalar el conector. Instálalo desde nodejs.org y vuelve a intentarlo.");
-        }
-        if let Err(e) = run("npm", &["install", "-g", pkg], 300).await {
-            return fail(format!("No se pudo preparar el inicio de sesión: {e}"));
-        }
-    }
-    if args.is_empty() {
-        return open_cli_login(provider_id).await;
-    }
-    match run(bin, args, 600).await {
-        Ok(()) => ConnectResult { ok: true, error: None },
-        Err(e) => fail(format!("No se completó el inicio de sesión: {e}")),
-    }
 }
 
 #[tauri::command]

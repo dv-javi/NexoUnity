@@ -126,7 +126,12 @@ fn chrono_like_parse(t: &str) -> Option<i64> {
 
 fn codex_usage() -> Option<ProviderUsage> {
     let home = std::env::var("HOME").ok()?;
-    let file = newest_jsonl(&Path::new(&home).join(".codex/sessions"))?;
+    codex_usage_at(&Path::new(&home).join(".codex"))
+}
+
+/// Usage for one Codex home (the default ~/.codex or an extra account's CODEX_HOME).
+pub fn codex_usage_at(codex_home: &Path) -> Option<ProviderUsage> {
+    let file = newest_jsonl(&codex_home.join("sessions"))?;
     codex_from_log(&std::fs::read_to_string(file).ok()?, now())
 }
 

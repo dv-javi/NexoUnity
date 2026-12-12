@@ -250,7 +250,7 @@ function SecuritySection() {
   });
   const label = (id: string) => {
     for (const o of PROVIDER_ORGS) {
-      const c = o.connections.find((c) => c.id === id);
+      const c = o.connections.find((c) => c.id === id.split(":")[0]);
       if (c) return `${o.displayName} · ${c.label}`;
     }
     return id;

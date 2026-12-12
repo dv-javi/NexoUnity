@@ -2,28 +2,38 @@ import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
-import {
-  Search, Plus, RefreshCw, ChevronDown, ChevronRight,
-  CheckCircle2, Circle, Wifi, WifiOff,
-  LogIn, X, Loader2, Star,
-} from "lucide-react";
+import { Search, RefreshCw, Plus, X, Loader2, Star, KeyRound, Server } from "lucide-react";
 import { dbAccounts } from "@/lib/db";
 import { useAuthStore, activeAccountId } from "@/stores/auth";
 import { PROVIDER_ORGS, type ConnectionDef, type ProviderOrg } from "@/lib/providerCatalog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useUsage } from "@/components/usage/UsageMeter";
 import { ipc } from "@/lib/ipc";
 import { cn } from "@/lib/utils";
-import type { DetectedProvider } from "@/types";
+import type { DetectedProvider, ProviderAccount, ProviderUsage } from "@/types";
 
+const MAX = 5;
 type FilterTab = "mine" | "all" | "connected" | "cloud" | "local" | "gateway";
+const FILTER_LABELS: Record<FilterTab, string> = {
+  mine: "Mis proveedores", all: "Todos", connected: "Conectados", cloud: "Nube", local: "Local", gateway: "Gateway",
+};
+const ACCOUNT_BRAND: Record<string, string> = { "claude-code": "Claude", codex: "ChatGPT", "gemini-cli": "Google", openrouter: "OpenRouter" };
+const LOCAL_STATUS_ID: Record<string, string> = { ollama: "ollama", "omni-route": "omni-route" };
 
-// ── AccountsPage ───────────────────────────────────────────────────────────
+/** Next Keychain slot for a key: the bare id first, then "<id>:<random>". */
+function nextKeyId(base: string, keyIds: string[]) {
+  return keyIds.includes(base) ? `${base}:${crypto.randomUUID().replace(/-/g, "").slice(0, 8)}` : base;
+}
+
+// ── Page ───────────────────────────────────────────────────────────────────
 
 export function AccountsPage() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterTab>("mine");
+  const [addingKey, setAddingKey] = useState<ConnectionDef | null>(null);
   const accountId = useAuthStore((s) => activeAccountId(s));
+
   const { data: mine = [] } = useQuery({
     queryKey: ["account", accountId, "providers"],
     queryFn: () => dbAccounts.providers(accountId!),
@@ -34,541 +44,409 @@ export function AccountsPage() {
       dbAccounts.setProviders(accountId!, mine.includes(orgId) ? mine.filter((x) => x !== orgId) : [...mine, orgId]),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["account", accountId] }),
   });
-  // undefined = closed, null = provider picker, ConnectionDef = that connection
-  const [connecting, setConnecting] = useState<ConnectionDef | ProviderOrg | null | undefined>(undefined);
 
-  const { data: detected = [], isLoading } = useQuery({
-    queryKey: ["providers", "detected"],
-    queryFn: () => ipc.providers.detect(),
-    staleTime: 15_000,
-  });
-
-  const { mutate: refresh, isPending: refreshing } = useMutation({
-    mutationFn: async () => ipc.providers.detect(),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["providers"] }),
-  });
-
-  const { data: keyIds = [] } = useQuery({
-    queryKey: ["providers", "keys"],
-    queryFn: () => ipc.providers.connectedKeys(),
-  });
-
+  const { data: detected = [] } = useQuery({ queryKey: ["providers", "detected"], queryFn: ipc.providers.detect, staleTime: 15_000 });
+  const { data: keyIds = [] } = useQuery({ queryKey: ["providers", "keys"], queryFn: ipc.providers.connectedKeys });
+  const { data: accounts = [], isFetching } = useQuery({ queryKey: ["providers", "accounts"], queryFn: ipc.providers.accounts });
+  const { data: usage = [] } = useUsage();
   const detectedMap: Record<string, DetectedProvider> = Object.fromEntries(detected.map((p) => [p.id, p]));
-  for (const id of keyIds) {
-    detectedMap[id] = { id, name: id, providerType: "api", detected: true, authMethod: "api_key" };
-  }
-  const connectedCount = Object.values(detectedMap).filter((d) => d.detected).length;
 
-  const filteredOrgs = PROVIDER_ORGS.filter((org) => {
-    const matchesSearch =
-      search === "" ||
-      org.displayName.toLowerCase().includes(search.toLowerCase()) ||
-      org.connections.some((c) => c.label.toLowerCase().includes(search.toLowerCase()));
+  const isConnected = (org: ProviderOrg) =>
+    org.connections.some(
+      (c) => accounts.some((a) => a.providerId === c.id) || keyIds.some((k) => k.split(":")[0] === c.id) ||
+        (c.type === "local" && detectedMap[c.id]?.detected),
+    );
+  const connectedCount = PROVIDER_ORGS.filter(isConnected).length;
 
-    const matchesFilter = (() => {
-      if (filter === "all") return true;
-      if (filter === "mine") return mine.length === 0 || mine.includes(org.id);
-      if (filter === "connected") return org.connections.some((c) => detectedMap[c.id]?.detected);
-      return org.category === filter;
-    })();
-
-    return matchesSearch && matchesFilter;
+  const orgs = PROVIDER_ORGS.filter((org) => {
+    const q = search.toLowerCase();
+    if (q && !org.displayName.toLowerCase().includes(q)) return false;
+    if (filter === "all") return true;
+    if (filter === "mine") return mine.length === 0 || mine.includes(org.id);
+    if (filter === "connected") return isConnected(org);
+    return org.category === filter;
   });
 
   return (
-    <div className="flex flex-col h-full" style={{ background: "#000000" }}>
-      {/* Header */}
-      <div
-        className="flex-shrink-0 flex items-center justify-between px-5"
-        style={{ height: 44, borderBottom: "1px solid rgba(255,255,255,0.05)" }}
-      >
-        <div className="flex items-center gap-3">
-          <span className="text-sm font-medium text-platinum">Provider Network</span>
-          <div className="w-px h-3.5" style={{ background: "rgba(255,255,255,0.08)" }} />
-          {isLoading ? (
-            <span className="label-industrial" style={{ color: "rgba(234,179,8,0.7)" }}>SCANNING…</span>
-          ) : (
-            <span className="label-industrial">{connectedCount} CONNECTED</span>
-          )}
+    <div className="flex flex-col h-full bg-black">
+      <div className="flex-shrink-0 flex items-center justify-between px-6 h-14 border-b border-white/[0.05]">
+        <div>
+          <h1 className="text-sm font-medium text-platinum">Proveedores</h1>
+          <p className="text-2xs text-muted">
+            {connectedCount} conectados · hasta {MAX} cuentas y {MAX} API keys por proveedor
+          </p>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => refresh()}
-            disabled={refreshing}
-            className="flex items-center gap-1.5 h-7 px-2.5 rounded text-xs text-muted hover:text-chrome transition-colors hover:bg-white/[0.04]"
-            style={{ border: "1px solid rgba(255,255,255,0.06)" }}
-          >
-            <RefreshCw size={11} className={refreshing ? "animate-spin" : ""} />
-            Refresh
-          </button>
-          <button
-            onClick={() => setConnecting(null)}
-            className="flex items-center gap-1.5 h-7 px-2.5 rounded text-xs transition-colors text-chrome hover:text-platinum hover:bg-white/[0.06]"
-            style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
-          >
-            <Plus size={11} />
-            Add Account
-          </button>
-        </div>
+        <button
+          onClick={() => qc.invalidateQueries({ queryKey: ["providers"] })}
+          className="flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs text-muted hover:text-chrome hover:bg-white/[0.04] border border-white/[0.07] transition-colors"
+        >
+          <RefreshCw size={12} className={isFetching ? "animate-spin" : ""} />
+          Actualizar
+        </button>
       </div>
 
-      {/* Filter + Search bar */}
-      <div
-        className="flex-shrink-0 flex items-center gap-3 px-5 py-3"
-        style={{ borderBottom: "1px solid rgba(255,255,255,0.04)" }}
-      >
-        <div className="relative flex-shrink-0">
-          <Search size={11} className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted" />
+      <div className="flex-shrink-0 flex items-center gap-3 px-6 py-3 border-b border-white/[0.04]">
+        <div className="relative">
+          <Search size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
-            type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search providers…"
-            className="h-7 pl-8 pr-3 rounded text-xs text-platinum placeholder:text-muted outline-none w-48"
-            style={{ background: "#0C0C0C", border: "1px solid rgba(255,255,255,0.06)" }}
+            placeholder="Buscar proveedor…"
+            className="h-8 w-52 pl-8 pr-3 rounded-lg text-xs text-platinum placeholder:text-muted outline-none bg-white/[0.03] border border-white/[0.07] focus:border-white/20"
           />
         </div>
-
-        <div className="flex items-center gap-1.5">
-          {(["mine", "all", "connected", "cloud", "local", "gateway"] as FilterTab[]).map((tab) => (
+        <div className="flex items-center gap-1 p-0.5 rounded-lg bg-white/[0.03] border border-white/[0.05]">
+          {(Object.keys(FILTER_LABELS) as FilterTab[]).map((t) => (
             <button
-              key={tab}
-              onClick={() => setFilter(tab)}
+              key={t}
+              onClick={() => setFilter(t)}
               className={cn(
-                "h-6 px-2.5 rounded text-2xs capitalize transition-all font-mono tracking-wide",
-                filter === tab ? "text-platinum" : "text-muted hover:text-chrome"
+                "h-7 px-3 rounded-md text-2xs transition-colors",
+                filter === t ? "bg-white/[0.09] text-platinum" : "text-muted hover:text-chrome",
               )}
-              style={{
-                background: filter === tab ? "rgba(255,255,255,0.08)" : "transparent",
-                border: filter === tab ? "1px solid rgba(255,255,255,0.15)" : "1px solid transparent",
-              }}
             >
-              {tab === "mine" ? "MIS PROVEEDORES" : tab.toUpperCase()}
+              {FILTER_LABELS[t]}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Provider grid */}
       <ScrollArea className="flex-1">
-        <div className="p-5 grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))" }}>
-          {filteredOrgs.map((org, i) => (
+        <div className="p-6 grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
+          {orgs.map((org, i) => (
             <motion.div
               key={org.id}
-              initial={{ opacity: 0, y: 6 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.03, duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ delay: i * 0.025, duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
             >
               <ProviderCard
                 org={org}
+                accounts={accounts}
+                keyIds={keyIds}
+                usage={usage}
                 detectedMap={detectedMap}
-                onConnect={setConnecting}
+                connected={isConnected(org)}
                 mine={mine.includes(org.id)}
                 onToggleMine={accountId ? () => toggleMine.mutate(org.id) : undefined}
+                onAddKey={setAddingKey}
               />
             </motion.div>
           ))}
         </div>
-
-        <div className="mx-5 mb-5 px-4 py-3 rounded" style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.04)" }}>
-          <p className="text-2xs text-muted leading-relaxed">
-            <span className="text-chrome font-medium">Credential security —</span>{" "}
-            API keys are stored exclusively in macOS Keychain. Nexo Unity never writes
-            secrets to disk. OAuth tokens for CLI tools are managed by their respective tools.
-          </p>
-        </div>
+        <p className="px-6 pb-6 text-2xs text-muted leading-relaxed">
+          Las API keys se guardan solo en el Llavero de macOS. Las cuentas usan el inicio de sesión oficial de cada
+          proveedor; sus tokens los guarda su propia herramienta.
+        </p>
       </ScrollArea>
 
-      <ConnectDialog
-        target={connecting}
-        detectedMap={detectedMap}
-        onPick={setConnecting}
-        onClose={() => setConnecting(undefined)}
-      />
+      <AddKeyDialog conn={addingKey} keyIds={keyIds} onClose={() => setAddingKey(null)} />
     </div>
   );
 }
 
-// ── Provider Card ──────────────────────────────────────────────────────────
+// ── Card ───────────────────────────────────────────────────────────────────
 
 function ProviderCard({
-  org, detectedMap, onConnect, mine, onToggleMine,
+  org, accounts, keyIds, usage, detectedMap, connected, mine, onToggleMine, onAddKey,
 }: {
   org: ProviderOrg;
+  accounts: ProviderAccount[];
+  keyIds: string[];
+  usage: ProviderUsage[];
   detectedMap: Record<string, DetectedProvider>;
-  onConnect: (c: ConnectionDef | ProviderOrg) => void;
+  connected: boolean;
   mine: boolean;
   onToggleMine?: () => void;
+  onAddKey: (c: ConnectionDef) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const qc = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+  const refresh = () => qc.invalidateQueries({ queryKey: ["providers"] });
 
-  const connectedConnections = org.connections.filter((c) => detectedMap[c.id]?.detected);
-  const isAnyConnected = connectedConnections.length > 0;
-  const categoryLabel = org.category === "local" ? "LOCAL" : org.category === "gateway" ? "GATEWAY" : "CLOUD";
+  const accountConn = org.connections.find((c) => c.type === "oauth" || c.type === "cli");
+  const keyConn = org.connections.find((c) => c.type === "api_key");
+  const localConn = org.connections.find((c) => c.type === "local");
+  const orgAccounts = accounts.filter((a) => a.providerId === accountConn?.id);
+  const orgKeys = keyConn ? keyIds.filter((k) => k.split(":")[0] === keyConn.id) : [];
+  const brand = ACCOUNT_BRAND[accountConn?.id ?? keyConn?.id ?? ""] ?? org.displayName;
+
+  const act = useMutation({
+    mutationFn: async (op: { kind: "login" | "orLogin" | "logout" | "removeKey" | "check"; id?: string; slot?: string }) => {
+      if (op.kind === "login") return ipc.providers.accountLogin(accountConn!.id);
+      if (op.kind === "orLogin") return ipc.providers.connectOpenRouter(nextKeyId("openrouter", keyIds));
+      if (op.kind === "logout") return ipc.providers.accountLogout(accountConn!.id, op.slot!);
+      if (op.kind === "removeKey") return ipc.providers.disconnect(op.id!);
+      const st = await ipc.providers.getStatus(LOCAL_STATUS_ID[localConn!.id] ?? localConn!.id);
+      return { ok: st.reachable, error: st.reachable ? null : (st.error ?? "No responde") };
+    },
+    onMutate: () => setError(null),
+    onSuccess: (r) => (r.ok ? refresh() : setError(r.error ?? "Error desconocido")),
+    onError: (e) => setError(String(e)),
+  });
+  const pending = act.isPending ? act.variables?.kind : undefined;
+
+  const total = orgAccounts.length + orgKeys.length;
+  const summary = localConn
+    ? detectedMap[localConn.id]?.detected ? "Servidor local activo" : "Servidor local apagado"
+    : total === 0
+      ? "Sin conectar"
+      : [orgAccounts.length && `${orgAccounts.length} ${orgAccounts.length === 1 ? "cuenta" : "cuentas"}`,
+         orgKeys.length && `${orgKeys.length} ${orgKeys.length === 1 ? "API key" : "API keys"}`].filter(Boolean).join(" · ");
 
   return (
     <div
-      className="rounded-lg overflow-hidden transition-all duration-200"
-      style={{
-        background: "#080808",
-        border: isAnyConnected
-          ? "1px solid rgba(255,255,255,0.14)"
-          : "1px solid rgba(255,255,255,0.06)",
-      }}
+      className={cn(
+        "h-full flex flex-col rounded-2xl border transition-colors",
+        connected ? "border-white/[0.12] bg-gradient-to-b from-white/[0.045] to-white/[0.015]" : "border-white/[0.06] bg-white/[0.015]",
+      )}
     >
-      {/* Card header */}
-      <div className="flex items-center justify-between p-4">
-        <div className="flex items-center gap-3 min-w-0 flex-1">
-          <div
-            className={cn("status-dot flex-shrink-0", isAnyConnected ? "status-dot-connected" : "status-dot-inactive")}
-          />
-
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-medium text-platinum">{org.displayName}</span>
-              <span
-                className="font-mono text-2xs px-1.5 py-px rounded"
-                style={{
-                  background: "rgba(255,255,255,0.05)",
-                  color: "#6B6B6B",
-                  border: "1px solid rgba(255,255,255,0.08)",
-                }}
-              >
-                {categoryLabel}
-              </span>
-            </div>
-            <p className="text-xs text-muted mt-0.5">
-              {connectedConnections.length}/{org.connections.length} connection{org.connections.length !== 1 ? "s" : ""} active
-            </p>
+      {/* Header */}
+      <div className="flex items-center gap-3 px-4 pt-4 pb-3">
+        <div
+          className="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-semibold text-platinum flex-shrink-0"
+          style={{ background: "linear-gradient(145deg, rgba(255,255,255,0.14), rgba(255,255,255,0.03))", border: "1px solid rgba(255,255,255,0.1)" }}
+        >
+          {org.displayName[0]}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-medium text-platinum truncate">{org.displayName}</span>
+            {connected && <span className="w-1.5 h-1.5 rounded-full bg-success flex-shrink-0" />}
           </div>
+          <p className="text-2xs text-muted">{summary}</p>
         </div>
-
-        <div className="flex items-center gap-1.5 flex-shrink-0">
-          {onToggleMine && (
-            <button
-              onClick={onToggleMine}
-              title={mine ? "Quitar de mi cuenta" : "Añadir a mi cuenta"}
-              className="w-6 h-6 flex items-center justify-center rounded transition-colors hover:bg-white/[0.04]"
-            >
-              <Star size={11} className={mine ? "text-platinum fill-current" : "text-muted"} />
-            </button>
-          )}
-          {isAnyConnected ? (
-            <span
-              className="text-2xs font-mono px-2 py-1 rounded"
-              style={{
-                background: "rgba(34,197,94,0.1)",
-                color: "#22C55E",
-                border: "1px solid rgba(34,197,94,0.2)",
-              }}
-            >
-              Connected
-            </span>
-          ) : (
-            <button
-              onClick={() => onConnect(org)}
-              className="text-xs px-2.5 py-1 rounded transition-colors text-muted hover:text-chrome hover:bg-white/[0.04]"
-              style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)" }}
-            >
-              Connect
-            </button>
-          )}
+        <span className="text-[10px] uppercase tracking-wider text-muted px-1.5 py-0.5 rounded border border-white/[0.07]">
+          {org.category === "local" ? "Local" : org.category === "gateway" ? "Gateway" : "Nube"}
+        </span>
+        {onToggleMine && (
           <button
-            onClick={() => setExpanded(!expanded)}
-            className="w-6 h-6 flex items-center justify-center rounded text-muted hover:text-chrome transition-colors hover:bg-white/[0.04]"
+            onClick={onToggleMine}
+            title={mine ? "Quitar de mis proveedores" : "Añadir a mis proveedores"}
+            className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-white/[0.05]"
           >
-            {expanded ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+            <Star size={13} className={mine ? "text-platinum fill-current" : "text-muted"} />
           </button>
-        </div>
+        )}
       </div>
 
-      {/* Connections list (expandable) */}
-      {expanded && (
-        <div style={{ borderTop: "1px solid rgba(255,255,255,0.04)" }}>
-          {org.connections.map((conn, i) => {
-            const detection = detectedMap[conn.id];
-            const isDetected = detection?.detected ?? false;
-            return (
-              <div
-                key={conn.id}
-                className="flex items-center justify-between px-4 py-3"
-                style={{
-                  borderTop: i > 0 ? "1px solid rgba(255,255,255,0.03)" : undefined,
-                  background: isDetected ? "rgba(255,255,255,0.01)" : "transparent",
-                }}
-              >
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <span className="text-muted flex-shrink-0">{conn.icon}</span>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-chrome">{conn.label}</span>
-                      <ConnectionTypeBadge type={conn.type} />
-                    </div>
-                    {isDetected ? (
-                      <p className="text-2xs mt-0.5 font-mono" style={{ color: "rgba(34,197,94,0.7)" }}>
-                        {detection?.version ? `${detection.version}` : "Installed"}
-                        {detection?.path ? ` · ${detection.path}` : ""}
-                      </p>
-                    ) : (
-                      <p className="text-2xs mt-0.5 text-muted truncate">{conn.instructions}</p>
-                    )}
-                  </div>
-                </div>
+      {/* Rows */}
+      <div className="flex-1 px-2 space-y-0.5">
+        {orgAccounts.map((a, i) => {
+          const u = a.usage ?? (a.isDefault ? usage.find((x) => x.providerId === a.providerId) : undefined);
+          const top = u?.windows.slice().sort((x, y) => y.usedPercent - x.usedPercent)[0];
+          return (
+            <Row
+              key={a.slot}
+              icon={<Initial text={a.email ?? brand} />}
+              title={a.email ?? `Cuenta ${i + 1}`}
+              subtitle={[a.isDefault ? "Principal" : `Cuenta ${i + 1}`, u?.plan].filter(Boolean).join(" · ")}
+              meter={top ? { pct: top.usedPercent, label: top.label } : undefined}
+              busy={pending === "logout" && act.variables?.slot === a.slot}
+              onRemove={() => act.mutate({ kind: "logout", slot: a.slot })}
+              removeLabel="Cerrar sesión"
+            />
+          );
+        })}
+        {orgKeys.map((k, i) => {
+          const u = k === "openrouter" ? usage.find((x) => x.providerId === "openrouter") : undefined;
+          const top = u?.windows[0];
+          return (
+            <Row
+              key={k}
+              icon={<span className="w-7 h-7 rounded-full flex items-center justify-center bg-white/[0.05] text-muted"><KeyRound size={12} /></span>}
+              title={`API key ${i + 1}`}
+              subtitle={u?.spend ?? keyConn!.label}
+              meter={top ? { pct: top.usedPercent, label: top.label } : undefined}
+              busy={pending === "removeKey" && act.variables?.id === k}
+              onRemove={() => act.mutate({ kind: "removeKey", id: k })}
+              removeLabel="Borrar del Llavero"
+            />
+          );
+        })}
+        {localConn && (
+          <Row
+            icon={<span className="w-7 h-7 rounded-full flex items-center justify-center bg-white/[0.05] text-muted"><Server size={12} /></span>}
+            title={localConn.label}
+            subtitle={localConn.instructions}
+          />
+        )}
+        {total === 0 && !localConn && (
+          <p className="px-2 py-3 text-2xs text-muted">Añade una cuenta o una API key para usar {org.displayName}.</p>
+        )}
+      </div>
 
-                <div className="flex items-center gap-1.5 flex-shrink-0 ml-2">
-                  <ConnectionStatus detected={isDetected} type={conn.type} onClick={() => onConnect(conn)} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {error && <p className="px-4 pt-2 text-2xs" style={{ color: "#EF4444" }}>{error}</p>}
+      {pending === "login" || pending === "orLogin" ? (
+        <p className="px-4 pt-2 text-2xs text-muted">Termina el inicio de sesión en la página que se abrió…</p>
+      ) : null}
 
-      {/* Connection type quick view */}
-      {!expanded && (
-        <div className="flex items-center gap-2 px-4 pb-3">
-          {org.connections.map((conn) => {
-            const isDetected = detectedMap[conn.id]?.detected ?? false;
-            return (
-              <div key={conn.id} className="flex items-center gap-1">
-                <span className={isDetected ? "text-success" : "text-muted"}>
-                  {isDetected ? <CheckCircle2 size={9} /> : <Circle size={9} />}
-                </span>
-                <span className="text-2xs text-muted">{conn.label}</span>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {/* Actions */}
+      <div className="flex gap-2 p-4 pt-3">
+        {accountConn && (
+          <CardButton
+            primary
+            busy={pending === "login"}
+            disabled={act.isPending || orgAccounts.length >= MAX}
+            onClick={() => act.mutate({ kind: "login" })}
+          >
+            {orgAccounts.length ? `Otra cuenta de ${brand}` : `Continuar con ${brand}`}
+          </CardButton>
+        )}
+        {keyConn?.signIn && (
+          <CardButton
+            primary
+            busy={pending === "orLogin"}
+            disabled={act.isPending || orgKeys.length >= MAX}
+            onClick={() => act.mutate({ kind: "orLogin" })}
+          >
+            {orgKeys.length ? "Otra cuenta" : `Continuar con ${brand}`}
+          </CardButton>
+        )}
+        {keyConn && (
+          <CardButton disabled={act.isPending || orgKeys.length >= MAX} onClick={() => onAddKey(keyConn)}>
+            <KeyRound size={12} /> API key
+          </CardButton>
+        )}
+        {localConn && (
+          <CardButton primary busy={pending === "check"} disabled={act.isPending} onClick={() => act.mutate({ kind: "check" })}>
+            Comprobar conexión
+          </CardButton>
+        )}
+      </div>
     </div>
   );
 }
 
-function ConnectionTypeBadge({ type }: { type: ConnectionDef["type"] }) {
-  const labels: Record<ConnectionDef["type"], string> = {
-    oauth: "OAUTH", api_key: "API KEY", cli: "CLI", local: "LOCAL",
-  };
+function Initial({ text }: { text: string }) {
   return (
-    <span
-      className="font-mono text-2xs px-1 py-px rounded"
-      style={{ background: "rgba(255,255,255,0.05)", color: "#6B6B6B" }}
-    >
-      {labels[type]}
+    <span className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-medium text-platinum bg-white/[0.08] uppercase">
+      {text[0]}
     </span>
   );
 }
 
-function ConnectionStatus({ detected, type, onClick }: { detected: boolean; type: ConnectionDef["type"]; onClick: () => void }) {
-  if (type === "local") {
-    return (
-      <button
-        onClick={onClick}
-        className="w-6 h-6 flex items-center justify-center rounded text-muted hover:text-chrome transition-colors hover:bg-white/[0.04]"
-        title="Check connection"
-      >
-        {detected ? <Wifi size={10} /> : <WifiOff size={10} />}
-      </button>
-    );
-  }
-  if (detected) {
-    return (
-      <button onClick={onClick} className="text-2xs px-2 py-px rounded text-muted hover:text-chrome transition-colors">
-        Manage
-      </button>
-    );
-  }
+function Row({
+  icon, title, subtitle, meter, busy, onRemove, removeLabel,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  subtitle?: string;
+  meter?: { pct: number; label: string };
+  busy?: boolean;
+  onRemove?: () => void;
+  removeLabel?: string;
+}) {
+  const pct = Math.round(meter?.pct ?? 0);
+  return (
+    <div className="group flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-white/[0.03]">
+      {icon}
+      <div className="min-w-0 flex-1">
+        <p className="text-xs text-chrome truncate">{title}</p>
+        {subtitle && <p className="text-2xs text-muted truncate">{subtitle}</p>}
+      </div>
+      {meter && (
+        <div className="w-20 flex-shrink-0" title={`${meter.label}: ${pct}%`}>
+          <div className="flex justify-end text-[10px] text-muted tabular-nums mb-1">{pct}%</div>
+          <div className="h-1 rounded-full bg-white/[0.08] overflow-hidden">
+            <div
+              className="h-full rounded-full"
+              style={{ width: `${pct}%`, background: pct >= 90 ? "#EF4444" : pct >= 70 ? "#F59E0B" : "#E8E8E8" }}
+            />
+          </div>
+        </div>
+      )}
+      {onRemove && (
+        <button
+          onClick={onRemove}
+          disabled={busy}
+          title={removeLabel}
+          className="w-6 h-6 rounded-md flex items-center justify-center text-muted hover:text-chrome hover:bg-white/[0.06] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+        >
+          {busy ? <Loader2 size={11} className="animate-spin" /> : <X size={12} />}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function CardButton({
+  children, onClick, disabled, busy, primary,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  busy?: boolean;
+  primary?: boolean;
+}) {
   return (
     <button
       onClick={onClick}
-      className="text-2xs px-2 py-px rounded transition-colors"
-      style={{ background: "rgba(255,255,255,0.04)", color: "#6B6B6B", border: "1px solid rgba(255,255,255,0.06)" }}
+      disabled={disabled}
+      className={cn(
+        "h-9 px-3.5 rounded-full text-xs font-medium flex items-center justify-center gap-1.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed",
+        primary ? "flex-1 bg-[#F2F2F2] text-black hover:bg-white" : "text-chrome border border-white/[0.12] hover:bg-white/[0.06]",
+      )}
     >
-      Connect
+      {busy ? <Loader2 size={12} className="animate-spin" /> : primary && <Plus size={12} />}
+      {children}
     </button>
   );
 }
 
-// ── Connect dialog ─────────────────────────────────────────────────────────
+// ── Add API key ────────────────────────────────────────────────────────────
 
-const ACCOUNT_BRAND: Record<string, string> = { "claude-code": "Claude", codex: "ChatGPT", "gemini-cli": "Google" };
-
-const LOCAL_STATUS_ID: Record<string, string> = { ollama: "ollama", "omni-route": "omni-route" };
-
-function ConnectDialog({
-  target, detectedMap, onPick, onClose,
-}: {
-  target: ConnectionDef | ProviderOrg | null | undefined;
-  detectedMap: Record<string, DetectedProvider>;
-  onPick: (c: ConnectionDef) => void;
-  onClose: () => void;
-}) {
-  return (
-    <Dialog.Root open={target !== undefined} onOpenChange={(o) => !o && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/70" />
-        <Dialog.Content
-          className="fixed left-1/2 top-1/2 z-50 w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-lg p-5 outline-none"
-          style={{ background: "#0A0A0A", border: "1px solid rgba(255,255,255,0.1)" }}
-        >
-          <div className="flex items-center justify-between mb-4">
-            <Dialog.Title className="text-sm font-medium text-platinum">
-              {target ? ("connections" in target ? `Conectar ${target.displayName}` : target.label) : "Conectar proveedor"}
-            </Dialog.Title>
-            <Dialog.Close className="text-muted hover:text-chrome" aria-label="Cerrar">
-              <X size={13} />
-            </Dialog.Close>
-          </div>
-          <Dialog.Description className="sr-only">Conectar un proveedor de IA</Dialog.Description>
-          {target === null ? (
-            <div className="flex flex-col gap-1 max-h-[360px] overflow-y-auto">
-              {PROVIDER_ORGS.flatMap((org) => org.connections.map((c) => ({ org, c }))).map(({ org, c }) => (
-                <button
-                  key={c.id}
-                  onClick={() => onPick(c)}
-                  className="flex items-center justify-between px-3 py-2 rounded text-left hover:bg-white/[0.04]"
-                >
-                  <span className="flex items-center gap-2 text-xs text-chrome">
-                    <span className="text-muted">{c.icon}</span>
-                    {org.displayName} · {c.label}
-                  </span>
-                  {detectedMap[c.id]?.detected && <CheckCircle2 size={11} className="text-success" />}
-                </button>
-              ))}
-            </div>
-          ) : target && "connections" in target ? (
-            <div className="flex flex-col">
-              {target.connections.map((c, i) => (
-                <div key={c.id}>
-                  {i > 0 && (
-                    <div className="flex items-center gap-3 my-4">
-                      <div className="flex-1 h-px bg-white/[0.08]" />
-                      <span className="text-2xs text-muted">o con {c.label}</span>
-                      <div className="flex-1 h-px bg-white/[0.08]" />
-                    </div>
-                  )}
-                  <ConnectBody conn={c} detected={detectedMap[c.id]} onDone={onClose} />
-                </div>
-              ))}
-            </div>
-          ) : target ? (
-            <ConnectBody key={target.id} conn={target} detected={detectedMap[target.id]} onDone={onClose} />
-          ) : null}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
-
-function ConnectBody({
-  conn, detected, onDone,
-}: {
-  conn: ConnectionDef;
-  detected?: DetectedProvider;
-  onDone: () => void;
-}) {
+function AddKeyDialog({ conn, keyIds, onClose }: { conn: ConnectionDef | null; keyIds: string[]; onClose: () => void }) {
   const qc = useQueryClient();
   const [key, setKey] = useState("");
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const isConnected = detected?.detected ?? false;
-  const isCli = conn.type === "cli" || conn.type === "oauth";
-  const brand = ACCOUNT_BRAND[conn.id] ?? (conn.signIn ? "OpenRouter" : conn.label);
-  const refresh = () => qc.invalidateQueries({ queryKey: ["providers"] });
-
-  const action = useMutation({
-    mutationFn: async (kind: "save" | "remove" | "login" | "check" | "signin") => {
-      if (kind === "signin") return ipc.providers.connectOpenRouter();
-      if (kind === "save") return ipc.providers.connectApiKey(conn.id, key);
-      if (kind === "remove") return ipc.providers.disconnect(conn.id);
-      if (kind === "login") return ipc.providers.accountLogin(conn.id);
-      const st = await ipc.providers.getStatus(LOCAL_STATUS_ID[conn.id] ?? conn.id);
-      return { ok: st.reachable, error: st.reachable ? null : (st.error ?? "No responde") };
+  const [error, setError] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: () => ipc.providers.connectApiKey(nextKeyId(conn!.id, keyIds), key),
+    onSuccess: (r) => {
+      if (!r.ok) return setError(r.error ?? "Error desconocido");
+      void qc.invalidateQueries({ queryKey: ["providers"] });
+      close();
     },
-    onSuccess: (r, kind) => {
-      setKey("");
-      if (!r.ok) return setMessage({ ok: false, text: r.error ?? "Error desconocido" });
-      refresh();
-      if (kind !== "check") return onDone();
-      setMessage({ ok: true, text: "Servidor local encontrado." });
-    },
-    onError: (e) => setMessage({ ok: false, text: String(e) }),
+    onError: (e) => setError(String(e)),
   });
-  const busy = action.isPending;
-
-  const btn = "h-8 px-3 rounded text-xs transition-colors disabled:opacity-40 flex items-center gap-1.5";
-  const primary = { background: "#F2F2F2", color: "#000" };
-  const ghost = { border: "1px solid rgba(255,255,255,0.1)", color: "#B8B8B8" };
+  const close = () => {
+    setKey("");
+    setError(null);
+    onClose();
+  };
 
   return (
-    <div className="flex flex-col gap-3">
-      {(isCli || conn.signIn) && (
-        <>
-          <button
-            className="h-11 rounded-full text-sm font-medium flex items-center justify-center gap-2 transition-opacity hover:opacity-90 disabled:opacity-60"
-            style={{ background: "#F2F2F2", color: "#000" }}
-            disabled={busy}
-            onClick={() => action.mutate(conn.signIn ? "signin" : "login")}
-          >
-            {busy ? <Loader2 size={14} className="animate-spin" /> : <LogIn size={14} />}
-            {busy ? "Esperando a que inicies sesión…" : isConnected && isCli ? `Volver a iniciar sesión en ${brand}` : `Continuar con ${brand}`}
-          </button>
-          <p className="text-2xs text-muted text-center leading-relaxed">
-            {busy
-              ? "Termina el inicio de sesión en la página que se abrió; la ventana vuelve sola a Nexo Unity."
-              : isConnected && isCli
-                ? "Ya tienes la sesión iniciada con tu cuenta."
-                : `Se abre la página oficial de ${brand} para entrar con tu cuenta. Se usa tu plan, sin API key.`}
-          </p>
-        </>
-      )}
-      {conn.signIn && (
-        <div className="flex items-center gap-3 my-1">
-          <div className="flex-1 h-px bg-white/[0.08]" />
-          <span className="text-2xs text-muted">o pega una API key</span>
-          <div className="flex-1 h-px bg-white/[0.08]" />
-        </div>
-      )}
-      {conn.type === "api_key" && !conn.signIn && (
-        <p className="text-xs text-muted leading-relaxed">La clave se comprueba con el proveedor y se guarda solo en el Llavero de macOS.</p>
-      )}
-      {conn.type === "local" && <p className="text-xs text-muted leading-relaxed">Nexo comprueba si el servidor local está en marcha.</p>}
-      {conn.type === "api_key" && (
-        <>
+    <Dialog.Root open={!!conn} onOpenChange={(o) => !o && close()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px]" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-2xl p-6 outline-none bg-[#0B0B0B] border border-white/[0.1]">
+          <div className="flex items-center justify-between mb-1">
+            <Dialog.Title className="text-sm font-medium text-platinum">Añadir API key · {conn?.label}</Dialog.Title>
+            <Dialog.Close className="text-muted hover:text-chrome" aria-label="Cerrar"><X size={14} /></Dialog.Close>
+          </div>
+          <Dialog.Description className="text-2xs text-muted mb-4">
+            Se comprueba con el proveedor y se guarda solo en el Llavero de macOS.
+          </Dialog.Description>
           <input
             type="password"
             autoFocus
             value={key}
             onChange={(e) => setKey(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && key && action.mutate("save")}
-            placeholder={isConnected ? "Nueva API key para reemplazar la actual" : "Pega tu API key"}
-            className="h-8 px-3 rounded text-xs text-platinum placeholder:text-muted outline-none font-mono"
-            style={{ background: "#050505", border: "1px solid rgba(255,255,255,0.1)" }}
+            onKeyDown={(e) => e.key === "Enter" && key.trim() && save.mutate()}
+            placeholder="Pega tu API key"
+            className="w-full h-10 px-3 rounded-lg text-xs text-platinum placeholder:text-muted outline-none font-mono bg-black border border-white/[0.1] focus:border-white/25"
           />
-          <p className="text-2xs text-muted">{conn.instructions}</p>
-        </>
-      )}
-      {conn.type === "local" && <p className="text-2xs text-muted">{conn.instructions}</p>}
-
-      {message && (
-        <p className="text-2xs" style={{ color: message.ok ? "#22C55E" : "#EF4444" }}>{message.text}</p>
-      )}
-
-      <div className="flex items-center justify-end gap-2 pt-1">
-        {conn.type === "api_key" && isConnected && (
-          <button className={btn} style={ghost} disabled={busy} onClick={() => action.mutate("remove")}>
-            Desconectar
+          <p className="text-2xs text-muted mt-2">{conn?.instructions}</p>
+          {error && <p className="text-2xs mt-2" style={{ color: "#EF4444" }}>{error}</p>}
+          <button
+            onClick={() => save.mutate()}
+            disabled={save.isPending || !key.trim()}
+            className="mt-5 w-full h-10 rounded-full text-xs font-medium flex items-center justify-center gap-1.5 bg-[#F2F2F2] text-black disabled:opacity-40"
+          >
+            {save.isPending && <Loader2 size={12} className="animate-spin" />} Verificar y guardar
           </button>
-        )}
-        {conn.type === "api_key" && (
-          <button className={btn} style={primary} disabled={busy || !key.trim()} onClick={() => action.mutate("save")}>
-            {busy && <Loader2 size={11} className="animate-spin" />} Verificar y guardar
-          </button>
-        )}
-        {conn.type === "local" && (
-          <button className={btn} style={primary} disabled={busy} onClick={() => action.mutate("check")}>
-            {busy && <Loader2 size={11} className="animate-spin" />} Comprobar conexión
-          </button>
-        )}
-      </div>
-    </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
