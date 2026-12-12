@@ -55,6 +55,7 @@ pub fn run() {
             commands::agents::list_provider_models,
             commands::agents::check_provider_auth,
             commands::agents::start_agent_session,
+            commands::mcp::list_mcp_servers,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Nexo Harness");

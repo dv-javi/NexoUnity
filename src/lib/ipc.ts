@@ -71,4 +71,17 @@ export const ipc = {
       prompt?: string;
     }) => invoke<{ pty_id: string }>("start_agent_session", opts),
   },
+
+  mcp: {
+    listServers: () => invoke<McpServer[]>("list_mcp_servers"),
+  },
 };
+
+export interface McpServer {
+  id: string;
+  name: string;
+  command: string;
+  args: string[];
+  source: string;
+  reachable: boolean;
+}
