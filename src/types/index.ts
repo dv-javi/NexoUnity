@@ -174,6 +174,7 @@ export interface ProviderStatus {
 export type NavSection =
   | "home"
   | "workspace"
+  | "sessions"
   | "agents"
   | "accounts"
   | "extensions"

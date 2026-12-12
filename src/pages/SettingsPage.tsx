@@ -1,35 +1,39 @@
-import { TitleBar } from "@/components/layout/TitleBar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
+import { useBootStore, type BootMode, type BootDensity } from "@/stores/bootStore";
+import { cn } from "@/lib/utils";
 
 const SETTINGS_SECTIONS = [
-  { id: "general", label: "General" },
-  { id: "appearance", label: "Appearance" },
-  { id: "providers", label: "Providers" },
-  { id: "security", label: "Security" },
+  { id: "general",     label: "General" },
+  { id: "appearance",  label: "Appearance" },
+  { id: "providers",   label: "Providers" },
+  { id: "security",    label: "Security" },
   { id: "permissions", label: "Permissions" },
   { id: "performance", label: "Performance" },
-  { id: "storage", label: "Storage" },
-  { id: "remote", label: "Remote Access" },
-  { id: "advanced", label: "Advanced" },
-  { id: "about", label: "About" },
+  { id: "storage",     label: "Storage" },
+  { id: "remote",      label: "Remote Access" },
+  { id: "advanced",    label: "Advanced" },
+  { id: "about",       label: "About" },
 ];
 
 export function SettingsPage() {
   return (
-    <div className="flex h-full bg-background">
-      {/* Settings sidebar */}
-      <div className="w-48 border-r border-border flex flex-col flex-shrink-0">
-        <div className="titlebar-drag h-11 flex items-center px-4 border-b border-border flex-shrink-0">
-          <span className="titlebar-no-drag text-sm font-medium text-text-primary">Settings</span>
+    <div className="flex h-full">
+      {/* Settings nav */}
+      <div
+        className="w-44 flex flex-col flex-shrink-0"
+        style={{ borderRight: "1px solid rgba(255,255,255,0.05)" }}
+      >
+        <div className="px-4 h-11 flex items-center border-b border-white/[0.05]">
+          <span className="text-xs font-semibold text-white/35 tracking-wider uppercase">Settings</span>
         </div>
         <ScrollArea className="flex-1">
           <nav className="p-1.5 space-y-0.5">
             {SETTINGS_SECTIONS.map((s) => (
               <button
                 key={s.id}
-                className="w-full flex items-center h-7 px-2.5 rounded text-sm text-text-secondary hover:text-text-primary hover:bg-white/[0.04] transition-colors text-left"
+                className="w-full flex items-center h-7 px-2.5 rounded text-sm text-muted hover:text-silver hover:bg-white/[0.04] transition-colors text-left"
               >
                 {s.label}
               </button>
@@ -39,12 +43,10 @@ export function SettingsPage() {
       </div>
 
       {/* Settings content */}
-      <div className="flex-1 flex flex-col">
-        <TitleBar>
-          <div className="titlebar-drag w-full" />
-        </TitleBar>
+      <div className="flex-1 flex flex-col overflow-hidden">
         <ScrollArea className="flex-1">
           <div className="p-6 max-w-xl space-y-8">
+            <StartupSection />
             <AboutSection />
           </div>
         </ScrollArea>
@@ -53,33 +55,86 @@ export function SettingsPage() {
   );
 }
 
+function StartupSection() {
+  const { mode, density, setMode, setDensity } = useBootStore();
+
+  return (
+    <section className="space-y-4">
+      <h2 className="text-xs font-semibold text-muted uppercase tracking-wider">Startup Experience</h2>
+      <div
+        className="rounded-xl p-5 space-y-5"
+        style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.055)" }}
+      >
+        {/* Boot mode */}
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-silver">Boot Animation</p>
+          <p className="text-2xs text-muted">Controls the cinematic startup sequence shown when launching Nexo Harness.</p>
+          <div className="flex gap-2 mt-2">
+            {(["cinematic", "fast", "instant"] as BootMode[]).map((m) => (
+              <button
+                key={m}
+                onClick={() => setMode(m)}
+                className={cn(
+                  "flex-1 py-1.5 px-2 rounded-lg text-xs capitalize transition-all",
+                  mode === m
+                    ? "bg-white/[0.1] text-platinum border border-white/[0.15]"
+                    : "bg-white/[0.03] text-muted border border-white/[0.06] hover:bg-white/[0.06]"
+                )}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <Separator />
+
+        {/* ASCII density */}
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-silver">ASCII Density</p>
+          <p className="text-2xs text-muted">Character resolution of the boot animation. Higher density requires more GPU.</p>
+          <div className="flex gap-2 mt-2">
+            {(["low", "medium", "high"] as BootDensity[]).map((d) => (
+              <button
+                key={d}
+                onClick={() => setDensity(d)}
+                className={cn(
+                  "flex-1 py-1.5 px-2 rounded-lg text-xs capitalize transition-all",
+                  density === d
+                    ? "bg-white/[0.1] text-platinum border border-white/[0.15]"
+                    : "bg-white/[0.03] text-muted border border-white/[0.06] hover:bg-white/[0.06]"
+                )}
+              >
+                {d}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function AboutSection() {
   return (
     <section className="space-y-4">
-      <h2 className="text-sm font-medium text-text-secondary">About Nexo Harness</h2>
-      <div className="rounded-lg border border-border bg-background-secondary p-5 space-y-4">
+      <h2 className="text-xs font-semibold text-muted uppercase tracking-wider">About Nexo Harness</h2>
+      <div
+        className="rounded-xl p-5 space-y-4"
+        style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.055)" }}
+      >
         <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-white/10 to-white/5 border border-white/10 flex items-center justify-center flex-shrink-0">
-            <svg width="22" height="22" viewBox="0 0 16 16" fill="none">
-              <path
-                d="M3 3L8 13L13 3"
-                stroke="white"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M3 3H13"
-                stroke="white"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                opacity="0.5"
-              />
-            </svg>
-          </div>
+          <img
+            src="/assets/nexo-n-logo.png"
+            alt="Nexo"
+            width={40}
+            height={40}
+            className="rounded-lg flex-shrink-0 opacity-80"
+            draggable={false}
+          />
           <div className="space-y-1">
-            <h3 className="text-md font-semibold text-text-primary">Nexo Harness</h3>
-            <p className="text-xs text-text-tertiary">Universal AI Agent Orchestration Platform</p>
+            <h3 className="text-md font-semibold text-platinum">Nexo Harness</h3>
+            <p className="text-xs text-muted">Universal AI Agent Orchestration Platform</p>
             <div className="flex items-center gap-2 mt-1.5">
               <Badge variant="outline">v0.1.0</Badge>
               <Badge variant="outline">Phase 01</Badge>
@@ -92,11 +147,11 @@ function AboutSection() {
 
         <div className="grid grid-cols-2 gap-4 text-xs">
           <InfoRow label="Ecosystem" value="Nexo Environment" />
-          <InfoRow label="Framework" value="Tauri 2 + React" />
-          <InfoRow label="Backend" value="Rust 1.100" />
-          <InfoRow label="Node.js" value="v24.14" />
-          <InfoRow label="Build target" value="macOS ARM64" />
-          <InfoRow label="Min macOS" value="13.0 Ventura" />
+          <InfoRow label="Framework"  value="Tauri 2 + React" />
+          <InfoRow label="Backend"    value="Rust 1.80" />
+          <InfoRow label="Build"      value="macOS ARM64" />
+          <InfoRow label="Min macOS"  value="13.0 Ventura" />
+          <InfoRow label="Build date" value={new Date().toLocaleDateString()} />
         </div>
       </div>
     </section>
@@ -106,8 +161,8 @@ function AboutSection() {
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="space-y-0.5">
-      <p className="text-text-tertiary">{label}</p>
-      <p className="text-text-primary font-medium">{value}</p>
+      <p className="text-muted">{label}</p>
+      <p className="text-silver font-medium">{value}</p>
     </div>
   );
 }
