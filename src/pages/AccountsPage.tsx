@@ -5,106 +5,35 @@ import { motion } from "motion/react";
 import {
   Search, Plus, RefreshCw, ChevronDown, ChevronRight,
   CheckCircle2, Circle, Wifi, WifiOff,
-  Key, Globe, Terminal, Server, X, Loader2,
+  Terminal, X, Loader2, Star,
 } from "lucide-react";
+import { dbAccounts } from "@/lib/db";
+import { useAuthStore, activeAccountId } from "@/stores/auth";
+import { PROVIDER_ORGS, type ConnectionDef, type ProviderOrg } from "@/lib/providerCatalog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ipc } from "@/lib/ipc";
 import { cn } from "@/lib/utils";
 import type { DetectedProvider } from "@/types";
 
-// ── Provider organization definitions ─────────────────────────────────────
-
-type ProviderCategory = "cloud" | "local" | "gateway" | "api";
-
-interface ProviderOrg {
-  id: string;
-  organization: string;
-  displayName: string;
-  category: ProviderCategory;
-  connections: ConnectionDef[];
-}
-
-interface ConnectionDef {
-  id: string;
-  label: string;
-  type: "oauth" | "api_key" | "cli" | "local";
-  icon: React.ReactNode;
-  instructions: string;
-}
-
-const PROVIDER_ORGS: ProviderOrg[] = [
-  {
-    id: "anthropic", organization: "Anthropic", displayName: "Anthropic", category: "cloud",
-    connections: [
-      { id: "claude-code",   label: "Claude Code",   type: "cli",     icon: <Terminal size={11} />, instructions: "npm install -g @anthropic-ai/claude-code" },
-      { id: "anthropic-api", label: "Anthropic API", type: "api_key", icon: <Key size={11} />,      instructions: "Get key at console.anthropic.com" },
-    ],
-  },
-  {
-    id: "openai", organization: "OpenAI", displayName: "OpenAI", category: "cloud",
-    connections: [
-      { id: "openai-api", label: "OpenAI API", type: "api_key", icon: <Key size={11} />, instructions: "Get key at platform.openai.com" },
-    ],
-  },
-  {
-    id: "google", organization: "Google", displayName: "Google", category: "cloud",
-    connections: [
-      { id: "gemini-api", label: "Gemini API", type: "api_key", icon: <Key size={11} />,      instructions: "Get key at aistudio.google.com/apikey" },
-      { id: "gemini-cli", label: "Gemini CLI", type: "cli",     icon: <Terminal size={11} />, instructions: "npm install -g @google/gemini-cli" },
-    ],
-  },
-  {
-    id: "openrouter", organization: "OpenRouter", displayName: "OpenRouter", category: "gateway",
-    connections: [
-      { id: "openrouter", label: "OpenRouter API", type: "api_key", icon: <Globe size={11} />, instructions: "Get key at openrouter.ai" },
-    ],
-  },
-  {
-    id: "deepseek", organization: "DeepSeek", displayName: "DeepSeek", category: "cloud",
-    connections: [
-      { id: "deepseek-api", label: "DeepSeek API", type: "api_key", icon: <Key size={11} />, instructions: "Get key at platform.deepseek.com" },
-    ],
-  },
-  {
-    id: "xai", organization: "xAI", displayName: "xAI / Grok", category: "cloud",
-    connections: [
-      { id: "xai-api", label: "xAI API", type: "api_key", icon: <Key size={11} />, instructions: "Get key at console.x.ai" },
-    ],
-  },
-  {
-    id: "groq", organization: "Groq", displayName: "Groq", category: "cloud",
-    connections: [
-      { id: "groq-api", label: "Groq API", type: "api_key", icon: <Key size={11} />, instructions: "Get key at console.groq.com" },
-    ],
-  },
-  {
-    id: "mistral", organization: "Mistral AI", displayName: "Mistral", category: "cloud",
-    connections: [
-      { id: "mistral-api", label: "Mistral API", type: "api_key", icon: <Key size={11} />, instructions: "Get key at console.mistral.ai" },
-    ],
-  },
-  {
-    id: "ollama", organization: "Ollama", displayName: "Ollama", category: "local",
-    connections: [
-      { id: "ollama", label: "Ollama Local", type: "local", icon: <Server size={11} />, instructions: "Install from ollama.ai and run `ollama serve`" },
-    ],
-  },
-  {
-    id: "omni-route", organization: "OmniRoute", displayName: "OmniRoute", category: "gateway",
-    connections: [
-      { id: "omni-route", label: "Local Gateway", type: "local", icon: <Server size={11} />, instructions: "Start OmniRoute server locally" },
-    ],
-  },
-];
-
-type FilterTab = "all" | "connected" | "cloud" | "local" | "gateway";
+type FilterTab = "mine" | "all" | "connected" | "cloud" | "local" | "gateway";
 
 // ── AccountsPage ───────────────────────────────────────────────────────────
 
 export function AccountsPage() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<FilterTab>("all");
+  const [filter, setFilter] = useState<FilterTab>("mine");
+  const accountId = useAuthStore((s) => activeAccountId(s));
+  const { data: mine = [] } = useQuery({
+    queryKey: ["account", accountId, "providers"],
+    queryFn: () => dbAccounts.providers(accountId!),
+    enabled: !!accountId,
+  });
+  const toggleMine = useMutation({
+    mutationFn: (orgId: string) =>
+      dbAccounts.setProviders(accountId!, mine.includes(orgId) ? mine.filter((x) => x !== orgId) : [...mine, orgId]),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["account", accountId] }),
+  });
   // undefined = closed, null = provider picker, ConnectionDef = that connection
   const [connecting, setConnecting] = useState<ConnectionDef | null | undefined>(undefined);
 
@@ -138,6 +67,7 @@ export function AccountsPage() {
 
     const matchesFilter = (() => {
       if (filter === "all") return true;
+      if (filter === "mine") return mine.length === 0 || mine.includes(org.id);
       if (filter === "connected") return org.connections.some((c) => detectedMap[c.id]?.detected);
       return org.category === filter;
     })();
@@ -200,7 +130,7 @@ export function AccountsPage() {
         </div>
 
         <div className="flex items-center gap-1.5">
-          {(["all", "connected", "cloud", "local", "gateway"] as FilterTab[]).map((tab) => (
+          {(["mine", "all", "connected", "cloud", "local", "gateway"] as FilterTab[]).map((tab) => (
             <button
               key={tab}
               onClick={() => setFilter(tab)}
@@ -213,7 +143,7 @@ export function AccountsPage() {
                 border: filter === tab ? "1px solid rgba(255,255,255,0.15)" : "1px solid transparent",
               }}
             >
-              {tab === "all" ? "ALL" : tab.toUpperCase()}
+              {tab === "mine" ? "MIS PROVEEDORES" : tab.toUpperCase()}
             </button>
           ))}
         </div>
@@ -229,7 +159,13 @@ export function AccountsPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.03, duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
             >
-              <ProviderCard org={org} detectedMap={detectedMap} onConnect={setConnecting} />
+              <ProviderCard
+                org={org}
+                detectedMap={detectedMap}
+                onConnect={setConnecting}
+                mine={mine.includes(org.id)}
+                onToggleMine={accountId ? () => toggleMine.mutate(org.id) : undefined}
+              />
             </motion.div>
           ))}
         </div>
@@ -256,11 +192,13 @@ export function AccountsPage() {
 // ── Provider Card ──────────────────────────────────────────────────────────
 
 function ProviderCard({
-  org, detectedMap, onConnect,
+  org, detectedMap, onConnect, mine, onToggleMine,
 }: {
   org: ProviderOrg;
   detectedMap: Record<string, DetectedProvider>;
   onConnect: (c: ConnectionDef) => void;
+  mine: boolean;
+  onToggleMine?: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -306,6 +244,15 @@ function ProviderCard({
         </div>
 
         <div className="flex items-center gap-1.5 flex-shrink-0">
+          {onToggleMine && (
+            <button
+              onClick={onToggleMine}
+              title={mine ? "Quitar de mi cuenta" : "Añadir a mi cuenta"}
+              className="w-6 h-6 flex items-center justify-center rounded transition-colors hover:bg-white/[0.04]"
+            >
+              <Star size={11} className={mine ? "text-platinum fill-current" : "text-muted"} />
+            </button>
+          )}
           {isAnyConnected ? (
             <span
               className="text-2xs font-mono px-2 py-1 rounded"

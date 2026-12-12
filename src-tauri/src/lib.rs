@@ -83,6 +83,10 @@ pub fn run() {
             commands::connections::disconnect_provider,
             commands::connections::list_connected_keys,
             commands::connections::open_cli_login,
+            commands::auth::auth_configured,
+            commands::auth::auth_restore,
+            commands::auth::auth_sign_in,
+            commands::auth::auth_sign_out,
             commands::window::finish_splash,
             commands::window::replay_splash,
             commands::updater::check_update,
@@ -113,6 +117,12 @@ mod migrations {
                 version: 3,
                 description: "tasks queue",
                 sql: include_str!("../migrations/003_tasks.sql"),
+                kind: tauri_plugin_sql::MigrationKind::Up,
+            },
+            Migration {
+                version: 4,
+                description: "user accounts and their selected providers",
+                sql: include_str!("../migrations/004_user_accounts.sql"),
                 kind: tauri_plugin_sql::MigrationKind::Up,
             },
         ]

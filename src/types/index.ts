@@ -214,3 +214,11 @@ export interface UpdateInfo {
   version: string;
   notes: string | null;
 }
+
+/** Signed-in Nexo Unity user (profile only; tokens stay in the Rust/Keychain side). */
+export interface AuthUser {
+  id: string;
+  email: string | null;
+  name: string | null;
+  avatar: string | null;
+}

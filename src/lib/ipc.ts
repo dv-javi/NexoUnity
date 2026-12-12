@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  AuthUser,
   DetectedProvider,
   ProviderStatus,
   SystemInfo,
@@ -126,6 +127,15 @@ export const ipc = {
     remove: (name: string) => invoke<ConnectResult>("remove_mcp_server", { name }),
   },
 
+  auth: {
+    /** False until the Clerk app ids are set in the build. */
+    configured: () => invoke<boolean>("auth_configured"),
+    restore: () => invoke<AuthResult>("auth_restore"),
+    /** Opens the browser and resolves once the user finishes (or 5 min pass). */
+    signIn: () => invoke<AuthResult>("auth_sign_in"),
+    signOut: () => invoke<boolean>("auth_sign_out"),
+  },
+
   window: {
     finishSplash: () => invoke<void>("finish_splash"),
     replaySplash: () => invoke<void>("replay_splash"),
@@ -146,6 +156,11 @@ export interface McpServer {
   source: string;
   reachable: boolean;
   editable: boolean;
+}
+
+export interface AuthResult {
+  user: AuthUser | null;
+  error: string | null;
 }
 
 export interface ConnectResult {

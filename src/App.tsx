@@ -18,6 +18,7 @@ import { ExtensionsPage } from "@/pages/ExtensionsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
+import { AuthGate } from "@/components/auth/AuthGate";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { UpdateBanner } from "@/components/layout/UpdateBanner";
 import { useAppStore, getActiveModule } from "@/stores/app";
@@ -44,7 +45,11 @@ export default function App() {
 function AppShell() {
   const { onboardingCompleted } = useAppStore();
   if (!onboardingCompleted) return <OnboardingWizard />;
-  return <MainShell />;
+  return (
+    <AuthGate>
+      <MainShell />
+    </AuthGate>
+  );
 }
 
 function MainShell() {
