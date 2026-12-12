@@ -9,6 +9,7 @@ import { HomePage } from "@/pages/HomePage";
 import { WorkspacePage } from "@/pages/WorkspacePage";
 import { SessionsPage } from "@/pages/SessionsPage";
 import { AccountsPage } from "@/pages/AccountsPage";
+import { AnalyticsPage } from "@/pages/AnalyticsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
@@ -91,6 +92,7 @@ function PageRouter({ section }: { section: NavSection }) {
     case "workspace": return <WorkspacePage />;
     case "sessions":  return <SessionsPage />;
     case "accounts":  return <AccountsPage />;
+    case "analytics": return <AnalyticsPage />;
     case "settings":  return <SettingsPage />;
     default:          return <PlaceholderPage section={section} />;
   }
