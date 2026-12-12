@@ -14,31 +14,31 @@ const MODES: { id: RoutingMode; label: string; icon: React.ReactNode; desc: stri
     id: "manual",
     label: "Manual",
     icon: <ChevronRight size={13} />,
-    desc: "You pick the provider and model for every session.",
+    desc: "Eliges tú el proveedor y el modelo en cada sesión.",
   },
   {
     id: "auto",
     label: "Auto",
     icon: <Brain size={13} />,
-    desc: "Nexo selects the best available provider based on task type.",
+    desc: "Nexo elige el mejor proveedor disponible según la tarea.",
   },
   {
     id: "cost",
-    label: "Cost-Aware",
+    label: "Ahorro",
     icon: <DollarSign size={13} />,
-    desc: "Prefer the lowest-cost capable provider for each request.",
+    desc: "Prefiere el proveedor capaz más barato en cada petición.",
   },
   {
     id: "capability",
-    label: "Capability-First",
+    label: "Máxima calidad",
     icon: <Zap size={13} />,
-    desc: "Always route to the most capable model available.",
+    desc: "Usa siempre el modelo más capaz disponible.",
   },
   {
     id: "privacy",
-    label: "Privacy-First",
+    label: "Privacidad",
     icon: <Shield size={13} />,
-    desc: "Prefer local providers (Ollama, etc.) and avoid cloud APIs.",
+    desc: "Prefiere modelos locales (Ollama…) y evita la nube.",
   },
 ];
 
@@ -90,8 +90,7 @@ export function IntelligencePage() {
         style={{ height: 44, borderBottom: "1px solid rgba(255,255,255,0.05)" }}
       >
         <div className="flex items-center gap-3">
-          <span className="text-sm font-medium text-platinum">Model Routing</span>
-          <span className="module-id">MODULE 07</span>
+          <span className="text-sm font-medium text-platinum">Enrutado de modelos</span>
         </div>
       </div>
 
@@ -101,7 +100,7 @@ export function IntelligencePage() {
           {/* Routing mode selector */}
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
-              <span className="label-industrial">ROUTING MODE</span>
+              <span className="label-industrial">MODO DE ENRUTADO</span>
               <div className="flex-1 h-px" style={{ background: "rgba(255,255,255,0.04)" }} />
             </div>
             <div className="flex flex-col gap-2">
@@ -145,7 +144,7 @@ export function IntelligencePage() {
           {/* Available providers */}
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
-              <span className="label-industrial">AVAILABLE PROVIDERS</span>
+              <span className="label-industrial">PROVEEDORES DISPONIBLES</span>
               <div className="flex-1 h-px" style={{ background: "rgba(255,255,255,0.04)" }} />
               <span className="label-industrial">{detectedProviders.length} DETECTED</span>
             </div>
@@ -194,8 +193,7 @@ export function IntelligencePage() {
             style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.04)" }}
           >
             <p className="text-xs text-muted leading-relaxed">
-              Full intelligent routing with cost tracking, capability scoring, and
-              per-workspace provider bindings is in active development.
+              El enrutado automático completo, con seguimiento de coste y proveedor por proyecto, está en desarrollo.
             </p>
           </div>
 

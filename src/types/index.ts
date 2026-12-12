@@ -250,3 +250,34 @@ export interface ProviderAccount {
   isDefault: boolean;
   usage: ProviderUsage | null;
 }
+
+// ── Skills & plugins library (Claude Code formats) ─────────────────────────
+
+export interface LibrarySkill {
+  name: string;
+  description: string;
+  /** "user" for ~/.claude/skills, otherwise the plugin that ships it. */
+  source: string;
+}
+
+export interface LibraryPlugin {
+  id: string;
+  name: string;
+  marketplace: string;
+  description: string;
+  version: string | null;
+  category: string | null;
+  installed: boolean;
+  enabled: boolean;
+  /** Ships a hooks module: changes Claude's own interface or behaviour. */
+  isMod: boolean;
+}
+
+export interface Library {
+  skills: LibrarySkill[];
+  plugins: LibraryPlugin[];
+  marketplaces: string[];
+  claudeInstalled: boolean;
+}
+
+export type LibraryAction = "install" | "uninstall" | "enable" | "disable" | "add-marketplace" | "remove-skill";

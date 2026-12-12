@@ -23,8 +23,7 @@ export function MCPPage() {
         style={{ height: 44, borderBottom: "1px solid rgba(255,255,255,0.05)" }}
       >
         <div className="flex items-center gap-3">
-          <span className="text-sm font-medium text-platinum">MCP Manager</span>
-          <span className="module-id">MODULE 09</span>
+          <span className="text-sm font-medium text-platinum">Servidores MCP</span>
           {!isLoading && (
             <span className="label-industrial">
               {reachable}/{servers.length} REACHABLE
@@ -47,7 +46,7 @@ export function MCPPage() {
           style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
         >
           <Plus size={11} />
-          Add Server
+          Añadir servidor
         </button>
         </div>
       </div>
@@ -56,7 +55,7 @@ export function MCPPage() {
 
       {isLoading ? (
         <div className="flex-1 flex items-center justify-center">
-          <span className="label-industrial">SCANNING FOR MCP SERVERS…</span>
+          <span className="label-industrial">BUSCANDO SERVIDORES MCP…</span>
         </div>
       ) : servers.length === 0 ? (
         <EmptyState onAdd={() => setAdding(true)} />
@@ -119,12 +118,12 @@ function ServerCard({ server: s }: { server: McpServer }) {
         {s.reachable ? (
           <div className="flex items-center gap-1.5">
             <CheckCircle2 size={12} style={{ color: "#22C55E" }} />
-            <span className="font-mono text-2xs" style={{ color: "#22C55E" }}>AVAILABLE</span>
+            <span className="font-mono text-2xs" style={{ color: "#22C55E" }}>DISPONIBLE</span>
           </div>
         ) : (
           <div className="flex items-center gap-1.5">
             <XCircle size={12} style={{ color: "rgba(239,68,68,0.6)" }} />
-            <span className="font-mono text-2xs" style={{ color: "rgba(239,68,68,0.6)" }}>NOT FOUND</span>
+            <span className="font-mono text-2xs" style={{ color: "rgba(239,68,68,0.6)" }}>NO ENCONTRADO</span>
           </div>
         )}
         {s.editable && (

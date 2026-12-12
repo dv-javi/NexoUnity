@@ -97,8 +97,7 @@ export function AnalyticsPage() {
         style={{ height: 44, borderBottom: "1px solid rgba(255,255,255,0.05)" }}
       >
         <div className="flex items-center gap-3">
-          <span className="text-sm font-medium text-platinum">Analytics</span>
-          <span className="module-id">MODULE 10</span>
+          <span className="text-sm font-medium text-platinum">Estadísticas</span>
         </div>
       </div>
 
@@ -109,25 +108,25 @@ export function AnalyticsPage() {
           <div className="grid grid-cols-3 gap-3">
             <KpiCard
               icon={<DbIcon size={13} />}
-              label="Total Sessions"
+              label="Sesiones"
               value={String(totals?.sessions ?? 0)}
             />
             <KpiCard
               icon={<Zap size={13} />}
-              label="Total Tokens"
+              label="Tokens"
               value={formatTokens(totals?.tokens ?? 0)}
             />
             <KpiCard
               icon={<TrendingUp size={13} />}
-              label="Est. Cost"
+              label="Coste estimado"
               value={totals?.cost ? `$${totals.cost.toFixed(4)}` : "$0.00"}
             />
           </div>
 
           {/* 14-day chart */}
-          <Section label="14-DAY TOKEN USAGE">
+          <Section label="TOKENS · ÚLTIMOS 14 DÍAS">
             {daily.length === 0 ? (
-              <EmptyMetric label="No usage data yet" />
+              <EmptyMetric label="Aún no hay datos de uso" />
             ) : (
               <div className="flex items-end gap-1 h-24">
                 {daily.map((d) => {
@@ -157,9 +156,9 @@ export function AnalyticsPage() {
           </Section>
 
           {/* Per-provider breakdown */}
-          <Section label="USAGE BY PROVIDER">
+          <Section label="USO POR PROVEEDOR">
             {summary.length === 0 ? (
-              <EmptyMetric label="No provider data yet" />
+              <EmptyMetric label="Aún no hay datos por proveedor" />
             ) : (
               <div className="flex flex-col gap-2">
                 {summary.map((s) => (
@@ -229,7 +228,7 @@ function ProviderRow({ row }: { row: UsageSummary }) {
         {row.estimated_cost != null && row.estimated_cost > 0 && (
           <div className="flex flex-col gap-0.5">
             <span className="font-mono text-xs text-chrome">${row.estimated_cost.toFixed(4)}</span>
-            <span className="label-industrial">cost</span>
+            <span className="label-industrial">coste</span>
           </div>
         )}
       </div>

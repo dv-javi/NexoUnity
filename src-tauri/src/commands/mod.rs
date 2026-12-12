@@ -11,3 +11,4 @@ pub mod auth;
 pub mod web_auth;
 pub mod usage;
 pub mod accounts;
+pub mod library;

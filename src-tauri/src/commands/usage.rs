@@ -74,7 +74,7 @@ fn newest_jsonl(dir: &Path) -> Option<PathBuf> {
                 stack.push(p);
             } else if p.extension().is_some_and(|x| x == "jsonl") {
                 let t = e.metadata().and_then(|m| m.modified()).unwrap_or(std::time::UNIX_EPOCH);
-                if best.as_ref().is_none_or(|(bt, _)| t > *bt) {
+                if best.as_ref().map_or(true, |(bt, _)| t > *bt) {
                     best = Some((t, p));
                 }
             }

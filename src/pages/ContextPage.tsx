@@ -83,9 +83,7 @@ export function ContextPage() {
         style={{ height: 44, borderBottom: "1px solid rgba(255,255,255,0.05)" }}
       >
         <div className="flex items-center gap-3">
-          <span className="text-sm font-medium text-platinum">Context Engine</span>
-          <span className="module-id">MODULE 06</span>
-          <span className="label-industrial">FTS5</span>
+          <span className="text-sm font-medium text-platinum">Memoria de contexto</span>
         </div>
       </div>
 
@@ -99,7 +97,7 @@ export function ContextPage() {
           <input
             value={query}
             onChange={(e) => handleSearch(e.target.value)}
-            placeholder="Search context memory…"
+            placeholder="Buscar en la memoria…"
             className="w-full h-8 pl-8 pr-3 rounded text-sm text-platinum placeholder:text-muted outline-none"
             style={{ background: "#0A0A0A", border: "1px solid rgba(255,255,255,0.07)" }}
           />
@@ -144,7 +142,7 @@ export function ContextPage() {
       {/* Results */}
       {isLoading ? (
         <div className="flex-1 flex items-center justify-center">
-          <span className="label-industrial">SEARCHING…</span>
+          <span className="label-industrial">BUSCANDO…</span>
         </div>
       ) : filtered.length === 0 ? (
         <EmptyContext hasQuery={!!query} />
@@ -221,17 +219,16 @@ function EmptyContext({ hasQuery }: { hasQuery: boolean }) {
         </div>
         <div className="flex flex-col gap-1.5">
           <h2 className="text-sm font-medium text-platinum">
-            {hasQuery ? "No results found" : "Context memory is empty"}
+            {hasQuery ? "Sin resultados" : "La memoria está vacía"}
           </h2>
           <p className="text-xs text-muted leading-relaxed">
             {hasQuery
-              ? "Try different search terms or clear the filter."
-              : "Memory entries will appear here as agent sessions accumulate context."}
+              ? "Prueba con otras palabras o borra la búsqueda."
+              : "Aquí aparecerá lo que tus agentes vayan recordando en sus sesiones."}
           </p>
         </div>
         <div className="flex items-center gap-2 text-muted">
           <Layers size={12} />
-          <span className="label-industrial">SQLITE FTS5 POWERED</span>
         </div>
       </div>
     </div>

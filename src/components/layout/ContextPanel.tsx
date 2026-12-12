@@ -14,39 +14,39 @@ interface PanelSection {
 
 const MODULE_SECTIONS: Record<Exclude<Module, "home">, { title: string; sections: PanelSection[] }> = {
   workspace: {
-    title: "WORKSPACE",
+    title: "ESPACIO DE TRABAJO",
     sections: [
-      { id: "workspace", label: "Files",    icon: Layers },
-      { id: "sessions",  label: "Sessions", icon: History },
+      { id: "workspace", label: "Archivos",    icon: Layers },
+      { id: "sessions",  label: "Sesiones", icon: History },
     ],
   },
   agents: {
-    title: "AGENTS",
+    title: "AGENTES",
     sections: [
-      { id: "agents", label: "Agents", icon: Bot },
+      { id: "agents", label: "Agentes", icon: Bot },
     ],
   },
   intelligence: {
-    title: "INTELLIGENCE",
+    title: "INTELIGENCIA",
     sections: [
-      { id: "accounts",     label: "Provider Network", icon: Users },
-      { id: "intelligence", label: "Model Routing",    icon: Cpu },
-      { id: "context",      label: "Context Engine",   icon: Brain },
+      { id: "accounts",     label: "Proveedores", icon: Users },
+      { id: "intelligence", label: "Enrutado de modelos",    icon: Cpu },
+      { id: "context",      label: "Memoria de contexto",   icon: Brain },
     ],
   },
   extensions: {
-    title: "EXTENSIONS",
+    title: "EXTENSIONES",
     sections: [
-      { id: "extensions", label: "Extensions",  icon: Puzzle },
-      { id: "mcp",        label: "MCP Manager", icon: Plug },
+      { id: "extensions", label: "Plugins y skills",  icon: Puzzle },
+      { id: "mcp",        label: "Servidores MCP", icon: Plug },
     ],
   },
   system: {
-    title: "SYSTEM",
+    title: "SISTEMA",
     sections: [
-      { id: "tasks",     label: "Tasks",     icon: ListTodo },
-      { id: "analytics", label: "Analytics", icon: BarChart3 },
-      { id: "settings",  label: "Settings",  icon: Settings },
+      { id: "tasks",     label: "Tareas",     icon: ListTodo },
+      { id: "analytics", label: "Estadísticas", icon: BarChart3 },
+      { id: "settings",  label: "Ajustes",  icon: Settings },
     ],
   },
 };

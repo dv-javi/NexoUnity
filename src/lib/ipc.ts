@@ -1,5 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  Library,
+  LibraryAction,
   ProviderAccount,
   ProviderUsage,
   AuthUser,
@@ -104,6 +106,11 @@ export const ipc = {
     accounts: () => invoke<ProviderAccount[]>("list_accounts"),
     openCliLogin: (providerId: string) =>
       invoke<ConnectResult>("open_cli_login", { providerId }),
+  },
+
+  library: {
+    list: () => invoke<Library>("library_list"),
+    act: (action: LibraryAction, target: string) => invoke<ConnectResult>("library_action", { action, target }),
   },
 
   pty: {

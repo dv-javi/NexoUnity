@@ -57,8 +57,7 @@ export function SessionsPage() {
         style={{ height: 44, borderBottom: "1px solid rgba(255,255,255,0.05)" }}
       >
         <div className="flex items-center gap-3">
-          <span className="text-sm font-medium text-platinum">Sessions</span>
-          <span className="module-id">MODULE 02</span>
+          <span className="text-sm font-medium text-platinum">Sesiones</span>
           {sessions.length > 0 && (
             <span
               className="font-mono text-2xs px-1.5 py-0.5 rounded"
@@ -75,14 +74,14 @@ export function SessionsPage() {
           style={{ border: "1px solid rgba(255,255,255,0.08)" }}
         >
           <Plus size={11} />
-          New Session
+          Nueva sesión
         </button>
       </div>
 
       {/* Content */}
       {isLoading ? (
         <div className="flex-1 flex items-center justify-center">
-          <span className="label-industrial">LOADING SESSIONS</span>
+          <span className="label-industrial">CARGANDO SESIONES</span>
         </div>
       ) : sessions.length === 0 ? (
         <EmptyState onNew={() => setActiveSection("workspace")} />
@@ -120,7 +119,7 @@ function SessionRow({
   onDelete: () => void;
 }) {
   const dotColor = STATUS_DOT[s.status] ?? STATUS_DOT.idle;
-  const title = s.title ?? (s.model_id ? `${s.model_id} session` : "Untitled session");
+  const title = s.title ?? (s.model_id ? `Sesión de ${s.model_id}` : "Sesión sin título");
   const providerLabel = PROVIDER_LABEL[s.provider_id] ?? s.provider_id;
   const totalTokens = s.token_input + s.token_output;
   const age = timeAgo(s.created_at);
@@ -198,14 +197,14 @@ function SessionRow({
         <button
           className="p-1.5 rounded hover:bg-white/[0.06] text-muted hover:text-platinum transition-colors"
           onClick={(e) => { e.stopPropagation(); onOpen(); }}
-          title="Open"
+          title="Abrir"
         >
           <ExternalLink size={11} />
         </button>
         <button
           className="p-1.5 rounded hover:bg-red-500/[0.1] text-muted hover:text-red-400 transition-colors"
           onClick={(e) => { e.stopPropagation(); onDelete(); }}
-          title="Delete"
+          title="Eliminar"
         >
           <Trash2 size={11} />
         </button>
@@ -226,9 +225,9 @@ function EmptyState({ onNew }: { onNew: () => void }) {
         </div>
 
         <div className="flex flex-col gap-2">
-          <h2 className="text-base font-semibold text-platinum">No sessions yet</h2>
+          <h2 className="text-base font-semibold text-platinum">Aún no hay sesiones</h2>
           <p className="text-sm text-muted leading-relaxed">
-            Start a conversation in the workspace and it will appear here.
+            Empieza una conversación en el espacio de trabajo y aparecerá aquí.
           </p>
         </div>
 
@@ -242,7 +241,7 @@ function EmptyState({ onNew }: { onNew: () => void }) {
           }}
         >
           <MessageSquare size={13} />
-          Start a session
+          Empezar una sesión
         </button>
       </div>
     </div>

@@ -63,8 +63,7 @@ export function TasksPage() {
         style={{ height: 44, borderBottom: "1px solid rgba(255,255,255,0.05)" }}
       >
         <div className="flex items-center gap-3">
-          <span className="text-sm font-medium text-platinum">Tasks</span>
-          <span className="module-id">MODULE 08</span>
+          <span className="text-sm font-medium text-platinum">Tareas</span>
           {counts.running > 0 && (
             <span
               className="font-mono text-2xs px-1.5 py-0.5 rounded"
@@ -80,7 +79,7 @@ export function TasksPage() {
           style={{ border: "1px solid rgba(255,255,255,0.08)" }}
         >
           <Plus size={11} />
-          New Task
+          Nueva tarea
         </button>
       </div>
 
@@ -89,9 +88,9 @@ export function TasksPage() {
         className="flex-shrink-0 flex items-center gap-6 px-5 py-2.5"
         style={{ borderBottom: "1px solid rgba(255,255,255,0.04)" }}
       >
-        <StatChip label="PENDING" value={counts.pending} />
-        <StatChip label="RUNNING" value={counts.running} accent="#3B82F6" />
-        <StatChip label="DONE"    value={counts.completed} accent="#22C55E" />
+        <StatChip label="PENDIENTES" value={counts.pending} />
+        <StatChip label="EN CURSO" value={counts.running} accent="#3B82F6" />
+        <StatChip label="HECHAS"    value={counts.completed} accent="#22C55E" />
 
         <div className="flex-1" />
 
@@ -130,7 +129,7 @@ export function TasksPage() {
       {/* Task list */}
       {isLoading ? (
         <div className="flex-1 flex items-center justify-center">
-          <span className="label-industrial">LOADING TASKS</span>
+          <span className="label-industrial">CARGANDO TAREAS</span>
         </div>
       ) : filtered.length === 0 ? (
         <EmptyState onNew={() => setShowNew(true)} />
@@ -183,7 +182,7 @@ function TaskRow({
       <button
         onClick={!isCompleted ? onComplete : undefined}
         className={cn("flex-shrink-0 transition-opacity", isCompleted ? "opacity-40" : "hover:opacity-70")}
-        title={!isCompleted ? "Mark complete" : undefined}
+        title={!isCompleted ? "Marcar como hecha" : undefined}
       >
         {STATUS_ICON[t.status] ?? STATUS_ICON.pending}
       </button>
@@ -258,7 +257,7 @@ function NewTaskForm({ onDone, onCancel }: { onDone: () => void; onCancel: () =>
           if (e.key === "Enter") handleCreate();
           if (e.key === "Escape") onCancel();
         }}
-        placeholder="Task title…"
+        placeholder="Título de la tarea…"
         className="flex-1 bg-transparent text-sm text-platinum placeholder:text-muted outline-none"
       />
       <select
@@ -267,10 +266,10 @@ function NewTaskForm({ onDone, onCancel }: { onDone: () => void; onCancel: () =>
         className="h-7 px-2 rounded text-xs bg-transparent outline-none text-muted"
         style={{ border: "1px solid rgba(255,255,255,0.08)" }}
       >
-        <option value="low">Low</option>
-        <option value="medium">Medium</option>
-        <option value="high">High</option>
-        <option value="critical">Critical</option>
+        <option value="low">Baja</option>
+        <option value="medium">Media</option>
+        <option value="high">Alta</option>
+        <option value="critical">Crítica</option>
       </select>
       <button
         onClick={handleCreate}
@@ -278,10 +277,10 @@ function NewTaskForm({ onDone, onCancel }: { onDone: () => void; onCancel: () =>
         className="h-7 px-3 rounded text-xs disabled:opacity-30 hover:opacity-80 transition-opacity"
         style={{ background: "rgba(255,255,255,0.08)", color: "#C7C7C7" }}
       >
-        Add
+        Añadir
       </button>
       <button onClick={onCancel} className="text-muted hover:text-chrome text-xs transition-colors px-1">
-        Cancel
+        Cancelar
       </button>
     </div>
   );
@@ -298,9 +297,9 @@ function EmptyState({ onNew }: { onNew: () => void }) {
           08
         </div>
         <div className="flex flex-col gap-1.5">
-          <h2 className="text-sm font-medium text-platinum">No tasks</h2>
+          <h2 className="text-sm font-medium text-platinum">Sin tareas</h2>
           <p className="text-xs text-muted leading-relaxed">
-            Create tasks to track background work, agent jobs, and scheduled operations.
+            Crea tareas para seguir trabajos en segundo plano, de agentes y programados.
           </p>
         </div>
         <button
@@ -309,7 +308,7 @@ function EmptyState({ onNew }: { onNew: () => void }) {
           style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color: "#C7C7C7" }}
         >
           <Plus size={11} />
-          Create first task
+          Crear la primera tarea
         </button>
       </div>
     </div>

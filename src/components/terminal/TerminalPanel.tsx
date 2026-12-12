@@ -18,11 +18,20 @@ const PRESETS: { label: string; command: string }[] = [
 ];
 
 /** A real shell (the user's own, in their home folder) running in the app. */
-export function TerminalPanel() {
+export function TerminalPanel({ seed, onSeeded }: { seed?: string; onSeeded?: () => void } = {}) {
   const hostRef = useRef<HTMLDivElement>(null);
   const sessionRef = useRef<string | null>(null);
   const [generation, setGeneration] = useState(0);
   const [exited, setExited] = useState(false);
+  const [ready, setReady] = useState(false);
+
+  // A command handed over from elsewhere in the app is typed once the shell is up.
+  useEffect(() => {
+    if (ready && seed && sessionRef.current) {
+      void ipc.pty.write(sessionRef.current, seed);
+      onSeeded?.();
+    }
+  }, [ready, seed, onSeeded]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -50,6 +59,7 @@ export function TerminalPanel() {
       term.onData((d) => void ipc.pty.write(id, d));
       term.onResize(({ rows, cols }) => void ipc.pty.resize(id, rows, cols));
       term.focus();
+      setReady(true);
     })().catch((e) => term.write(`\r\nNo se pudo abrir la terminal: ${String(e)}\r\n`));
 
     const ro = new ResizeObserver(() => fit.fit());
@@ -84,6 +94,7 @@ export function TerminalPanel() {
         <button
           onClick={() => {
             setExited(false);
+            setReady(false);
             setGeneration((g) => g + 1);
           }}
           className="ml-auto h-7 px-3 rounded-full text-2xs text-muted hover:text-chrome flex items-center gap-1.5"

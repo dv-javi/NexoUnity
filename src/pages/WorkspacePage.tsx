@@ -202,8 +202,7 @@ function WorkspaceHeader({
       style={{ height: 44, borderBottom: "1px solid rgba(255,255,255,0.05)" }}
     >
       <div className="flex items-center gap-2">
-        <span className="text-sm font-medium text-platinum">Workspace</span>
-        <span className="module-id">MODULE 01</span>
+        <span className="text-sm font-medium text-platinum">Espacio de trabajo</span>
       </div>
 
       <div className="flex-1 flex items-center gap-2 min-w-0">
@@ -214,7 +213,7 @@ function WorkspaceHeader({
         >
           <FolderOpen size={10} />
           <span className="truncate max-w-[180px]">
-            {folderName ?? "Open folder…"}
+            {folderName ?? "Abrir carpeta…"}
           </span>
         </button>
       </div>
@@ -274,12 +273,12 @@ function EmptyWorkspace({
 
         <div className="flex flex-col gap-1.5">
           <h2 className="text-sm font-medium text-platinum">
-            {workspacePath ? "Ready to start" : "No workspace open"}
+            {workspacePath ? "Listo para empezar" : "Ninguna carpeta abierta"}
           </h2>
           <p className="text-xs text-muted leading-relaxed">
             {workspacePath
-              ? "Type a message below to start an agent session in this workspace."
-              : "Open a project folder and start a conversation with an AI agent."}
+              ? "Escribe un mensaje abajo para empezar una sesión con un agente en esta carpeta."
+              : "Abre la carpeta de un proyecto y empieza a hablar con un agente."}
           </p>
         </div>
 
@@ -294,7 +293,7 @@ function EmptyWorkspace({
             }}
           >
             <FolderOpen size={11} />
-            Open Folder
+            Abrir carpeta
           </button>
         )}
       </div>
@@ -430,7 +429,7 @@ function Composer({
           onBlur={() => setFocused(false)}
           onKeyDown={handleKey}
           disabled={disabled}
-          placeholder={isRunning ? "Agent running…" : "Ask anything or describe a task…"}
+          placeholder={isRunning ? "El agente está trabajando…" : "Pregunta lo que quieras o describe una tarea…"}
           rows={2}
           className="w-full resize-none bg-transparent px-4 pt-3 pb-2 text-sm text-platinum placeholder:text-muted outline-none leading-relaxed min-h-[60px] max-h-[160px] disabled:opacity-40"
         />

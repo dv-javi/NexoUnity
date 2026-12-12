@@ -1,224 +1,282 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { TerminalPanel } from "@/components/terminal/TerminalPanel";
-import { cn } from "@/lib/utils";
-import { Package, Terminal } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Search, Loader2, Plus, Trash2, Sparkles, Puzzle, Store, Wand2, RefreshCw, AlertCircle } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { TerminalPanel } from "@/components/terminal/TerminalPanel";
 import { ipc } from "@/lib/ipc";
+import { cn } from "@/lib/utils";
+import type { LibraryAction, LibraryPlugin, LibrarySkill } from "@/types";
 
-// ── Types ─────────────────────────────────────────────────────────────────────
-
-interface InstalledTool {
-  name: string;
-  version: string | null;
-  available: boolean;
-  path: string | null;
-}
-
-// ── Queries ───────────────────────────────────────────────────────────────────
-
-const TOOLS_TO_CHECK = [
-  "repomix", "aider", "continue", "cody",
-  "cursor", "sourcegraph", "codeium",
+type Tab = "plugins" | "mods" | "skills" | "terminal";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "plugins", label: "Plugins" },
+  { id: "mods", label: "Mods" },
+  { id: "skills", label: "Skills" },
+  { id: "terminal", label: "Terminal" },
 ];
 
-async function checkInstalledTools(): Promise<InstalledTool[]> {
-  const results = await Promise.all(
-    TOOLS_TO_CHECK.map(async (name) => {
-      const status = await ipc.system.checkTool(name);
-      return {
-        name,
-        version: status.version ?? null,
-        available: status.available,
-        path: status.path ?? null,
-      };
-    }),
-  );
-  return results;
-}
-
-// ── Component ─────────────────────────────────────────────────────────────────
-
 export function ExtensionsPage() {
-  const [tab, setTab] = useState<"terminal" | "tools">("terminal");
-  const { data: tools = [], isLoading } = useQuery({
-    queryKey: ["extensions", "tools"],
-    queryFn: checkInstalledTools,
-    staleTime: 60_000,
-  });
+  const [tab, setTab] = useState<Tab>("plugins");
+  const [query, setQuery] = useState("");
+  // Command typed into the terminal when it opens from a "use the terminal" button.
+  const [seed, setSeed] = useState<string | undefined>();
+  const qc = useQueryClient();
+  const { data, isLoading, isFetching } = useQuery({ queryKey: ["library"], queryFn: ipc.library.list });
 
-  const installed = tools.filter((t) => t.available);
-  const notInstalled = tools.filter((t) => !t.available);
+  const toTerminal = (cmd: string) => {
+    setSeed(cmd);
+    setTab("terminal");
+  };
 
   return (
-    <div className="flex flex-col h-full" style={{ background: "#000000" }}>
-      {/* Header */}
-      <div
-        className="flex-shrink-0 flex items-center justify-between px-5"
-        style={{ height: 44, borderBottom: "1px solid rgba(255,255,255,0.05)" }}
-      >
-        <div className="flex items-center gap-3">
-          <span className="text-sm font-medium text-platinum">Extensiones</span>
-          <div className="flex items-center p-0.5 rounded-lg bg-white/[0.04] border border-white/[0.07]">
-            {([["terminal", "Terminal"], ["tools", "Herramientas"]] as const).map(([id, label]) => (
-              <button
-                key={id}
-                onClick={() => setTab(id)}
-                className={cn("h-7 px-3 rounded-md text-xs", tab === id ? "bg-white/[0.1] text-platinum" : "text-muted hover:text-chrome")}
-              >
-                {label}
-              </button>
-            ))}
+    <div className="flex flex-col h-full bg-black">
+      <div className="flex-shrink-0 px-8 pt-6 border-b border-white/[0.06]">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-lg font-semibold text-platinum tracking-tight">Extensiones</h1>
+            <p className="text-xs text-muted mt-0.5">
+              Plugins y skills en el formato de Claude Code: lo que instalas aquí también lo usan Claude Code y tus agentes.
+            </p>
           </div>
+          {tab !== "terminal" && (
+            <div className="flex items-center gap-2">
+            <button
+              onClick={() => qc.invalidateQueries({ queryKey: ["library"] })}
+              title="Actualizar"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-muted hover:text-chrome hover:bg-white/[0.04] border border-white/[0.07]"
+            >
+              <RefreshCw size={12} className={isFetching ? "animate-spin" : ""} />
+            </button>
+            <div className="relative">
+              <Search size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Buscar…"
+                className="h-8 w-48 pl-8 pr-3 rounded-lg text-xs text-platinum placeholder:text-muted outline-none bg-white/[0.03] border border-white/[0.07] focus:border-white/20"
+              />
+            </div>
+            </div>
+          )}
+        </div>
+        <div className="flex items-end gap-6 mt-5">
+          {TABS.map((t) => {
+            const n = t.id === "plugins" || t.id === "mods" ? data?.plugins.filter((p) => p.installed && p.isMod === (t.id === "mods")).length : t.id === "skills" ? data?.skills.length : undefined;
+            return (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className={cn("relative pb-3 text-sm flex items-center gap-2 transition-colors", tab === t.id ? "text-platinum" : "text-muted hover:text-chrome")}
+              >
+                {t.label}
+                {!!n && (
+                  <span className={cn("text-[10px] px-1.5 rounded-full tabular-nums", tab === t.id ? "bg-white text-black" : "bg-white/[0.08] text-muted")}>{n}</span>
+                )}
+                {tab === t.id && <span className="absolute left-0 right-0 -bottom-px h-0.5 rounded-full bg-platinum" />}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {tab === "terminal" ? (
-        <div className="flex-1 min-h-0 p-5">
-          <TerminalPanel />
+        <div className="flex-1 min-h-0 px-8 py-6">
+          <TerminalPanel seed={seed} onSeeded={() => setSeed(undefined)} />
         </div>
       ) : (
-      <ScrollArea className="flex-1">
-        <div className="p-5 flex flex-col gap-6">
-
-          {/* Installed tools */}
-          <Section label="DETECTED TOOLS">
+        <ScrollArea className="flex-1">
+          <div className="px-8 py-6">
             {isLoading ? (
-              <Scanning />
-            ) : installed.length === 0 ? (
-              <Empty label="No compatible tools detected on this system" />
+              <p className="text-xs text-muted flex items-center gap-2"><Loader2 size={12} className="animate-spin" /> Leyendo tu biblioteca…</p>
+            ) : !data?.claudeInstalled ? (
+              <Notice>
+                Los plugins y skills usan Claude Code. Conecta tu cuenta de Claude en Proveedores (se instala solo) y vuelve aquí.
+              </Notice>
+            ) : tab === "plugins" || tab === "mods" ? (
+              <PluginsView
+                key={tab}
+                mods={tab === "mods"}
+                plugins={data.plugins.filter((p) => p.isMod === (tab === "mods"))}
+                marketplaces={data.marketplaces}
+                query={query.toLowerCase()}
+              />
             ) : (
-              <div className="flex flex-col gap-2">
-                {installed.map((t) => <ToolCard key={t.name} tool={t} />)}
-              </div>
+              <SkillsView skills={data.skills} query={query.toLowerCase()} onInstall={() => toTerminal("npx skills add ")} />
             )}
-          </Section>
-
-          {/* Not installed */}
-          {!isLoading && notInstalled.length > 0 && (
-            <Section label="NOT INSTALLED">
-              <div className="flex flex-col gap-1.5">
-                {notInstalled.map((t) => (
-                  <div
-                    key={t.name}
-                    className="flex items-center justify-between px-4 py-2.5 rounded opacity-40"
-                    style={{ background: "#080808", border: "1px solid rgba(255,255,255,0.04)" }}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <Package size={12} className="text-muted" />
-                      <span className="text-sm text-chrome">{t.name}</span>
-                    </div>
-                    <span className="font-mono text-2xs text-muted">NOT FOUND</span>
-                  </div>
-                ))}
-              </div>
-            </Section>
-          )}
-
-          {/* Extension engine preview */}
-          <Section label="NEXO EXTENSION ENGINE">
-            <div
-              className="px-4 py-4 rounded-lg flex flex-col gap-3"
-              style={{ background: "#080808", border: "1px solid rgba(255,255,255,0.05)" }}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="w-8 h-8 rounded flex items-center justify-center flex-shrink-0"
-                  style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)" }}
-                >
-                  <Package size={14} className="text-muted" />
-                </div>
-                <div>
-                  <span className="text-sm font-medium text-platinum">Extension Manifest System</span>
-                  <p className="text-xs text-muted mt-0.5">
-                    Versioned manifest format · sandboxed execution · capabilities API
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                {[
-                  "Install extensions from npm or local paths",
-                  "Per-extension permission scoping and sandboxing",
-                  "Extension marketplace with verified packages",
-                  "Live reload and hot-swap without restart",
-                ].map((f) => (
-                  <div key={f} className="flex items-center gap-2">
-                    <div className="w-1 h-1 rounded-full flex-shrink-0" style={{ background: "rgba(255,255,255,0.15)" }} />
-                    <span className="text-xs text-muted">{f}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </Section>
-
-        </div>
-      </ScrollArea>
+          </div>
+        </ScrollArea>
       )}
     </div>
   );
 }
 
-function ToolCard({ tool: t }: { tool: InstalledTool }) {
+function Notice({ children }: { children: React.ReactNode }) {
   return (
-    <div
-      className="flex items-center justify-between px-4 py-3 rounded-lg"
-      style={{ background: "#080808", border: "1px solid rgba(255,255,255,0.1)" }}
-    >
-      <div className="flex items-center gap-3">
-        <Terminal size={12} className="text-muted flex-shrink-0" />
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-platinum">{t.name}</span>
-            {t.version && (
-              <span className="font-mono text-2xs text-muted">{t.version}</span>
+    <div className="flex items-start gap-2.5 rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-3 text-xs text-muted">
+      <AlertCircle size={14} className="mt-px flex-shrink-0" />
+      <span>{children}</span>
+    </div>
+  );
+}
+
+function useLibraryAction() {
+  const qc = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+  const m = useMutation({
+    mutationFn: ({ action, target }: { action: LibraryAction; target: string }) => ipc.library.act(action, target),
+    onMutate: () => setError(null),
+    onSuccess: (r) => (r.ok ? qc.invalidateQueries({ queryKey: ["library"] }) : setError(r.error ?? "Error desconocido")),
+    onError: (e) => setError(String(e)),
+  });
+  return { ...m, error };
+}
+
+// ── Plugins ────────────────────────────────────────────────────────────────
+
+function PluginsView({ plugins, marketplaces, query, mods }: { plugins: LibraryPlugin[]; marketplaces: string[]; query: string; mods: boolean }) {
+  const act = useLibraryAction();
+  const [source, setSource] = useState("");
+  const shown = plugins.filter((p) => !query || `${p.name} ${p.description} ${p.category ?? ""}`.toLowerCase().includes(query));
+  const installed = shown.filter((p) => p.installed);
+  const available = shown.filter((p) => !p.installed);
+  const busyId = act.isPending ? act.variables?.target : undefined;
+
+  const grid = (list: LibraryPlugin[]) => (
+    <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))" }}>
+      {list.map((p) => (
+        <div key={p.id} className="flex flex-col rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4">
+          <div className="flex items-start gap-3">
+            <span className="w-8 h-8 rounded-lg flex items-center justify-center bg-white/[0.06] text-chrome flex-shrink-0">{p.isMod ? <Wand2 size={14} /> : <Puzzle size={14} />}</span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium text-platinum truncate">{p.name}</span>
+                {p.version && <span className="text-[10px] text-muted">v{p.version}</span>}
+              </div>
+              <p className="text-2xs text-muted truncate">{p.marketplace}{p.category ? ` · ${p.category}` : ""}</p>
+            </div>
+            {p.installed && (
+              <button
+                onClick={() => act.mutate({ action: p.enabled ? "disable" : "enable", target: p.id })}
+                disabled={act.isPending}
+                title={p.enabled ? "Desactivar" : "Activar"}
+                className={cn("relative w-8 h-[18px] rounded-full transition-colors flex-shrink-0", p.enabled ? "bg-success" : "bg-white/[0.15]")}
+              >
+                <span className={cn("absolute top-[2px] w-[14px] h-[14px] rounded-full bg-white transition-all", p.enabled ? "left-[16px]" : "left-[2px]")} />
+              </button>
             )}
           </div>
-          {t.path && (
-            <span className="font-mono text-2xs mt-0.5 truncate max-w-[260px]" style={{ color: "rgba(255,255,255,0.2)" }}>
-              {t.path}
-            </span>
-          )}
+          <p className="text-xs text-muted mt-3 line-clamp-2 flex-1">{p.description || "Sin descripción."}</p>
+          <div className="flex items-center gap-2 mt-4">
+            {p.installed ? (
+              <button
+                onClick={() => act.mutate({ action: "uninstall", target: p.id })}
+                disabled={act.isPending}
+                className="h-8 px-3 rounded-full text-xs text-muted hover:text-chrome border border-white/[0.1] flex items-center gap-1.5 disabled:opacity-40"
+              >
+                {busyId === p.id ? <Loader2 size={11} className="animate-spin" /> : <Trash2 size={11} />} Desinstalar
+              </button>
+            ) : (
+              <button
+                onClick={() => act.mutate({ action: "install", target: p.id })}
+                disabled={act.isPending}
+                className="h-8 px-4 rounded-full text-xs font-medium bg-[#F2F2F2] text-black flex items-center gap-1.5 disabled:opacity-40"
+              >
+                {busyId === p.id ? <Loader2 size={11} className="animate-spin" /> : <Plus size={11} />} Instalar
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      ))}
+    </div>
+  );
 
-      <div className="flex items-center gap-1.5">
-        <div className="status-dot status-dot-connected" />
-        <span className="font-mono text-2xs" style={{ color: "#22C55E" }}>AVAILABLE</span>
-      </div>
+  return (
+    <div className="space-y-8">
+      {mods && (
+        <p className="text-xs text-muted -mt-2">
+          Los mods cambian la propia interfaz o el comportamiento de Claude: temas, paneles, comandos, avisos. Llegan de los
+          marketplaces que añadas abajo; al publicar mods nuevos, aparecen aquí tras pulsar Actualizar.
+        </p>
+      )}
+      {act.error && <Notice>{act.error}</Notice>}
+      {installed.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-2xs uppercase tracking-wider text-muted">Instalados · {installed.length}</h2>
+          {grid(installed)}
+        </section>
+      )}
+      <section className="space-y-3">
+        <h2 className="text-2xs uppercase tracking-wider text-muted">Disponibles · {available.length}</h2>
+        {available.length ? grid(available) : <p className="text-xs text-muted">No hay más {mods ? "mods" : "plugins"} en tus marketplaces.</p>}
+      </section>
+      <section className="space-y-3">
+        <h2 className="text-2xs uppercase tracking-wider text-muted flex items-center gap-2"><Store size={12} /> Marketplaces</h2>
+        <p className="text-xs text-muted">{marketplaces.join(" · ") || "Ninguno todavía."}</p>
+        <form
+          className="flex gap-2 max-w-lg"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (source.trim()) act.mutate({ action: "add-marketplace", target: source.trim() }, { onSuccess: (r) => r.ok && setSource("") });
+          }}
+        >
+          <input
+            value={source}
+            onChange={(e) => setSource(e.target.value)}
+            placeholder="usuario/repositorio de GitHub o URL"
+            className="flex-1 h-9 px-3 rounded-lg text-xs text-platinum placeholder:text-muted outline-none bg-white/[0.03] border border-white/[0.08] focus:border-white/20"
+          />
+          <button
+            type="submit"
+            disabled={act.isPending || !source.trim()}
+            className="h-9 px-4 rounded-full text-xs font-medium bg-[#F2F2F2] text-black disabled:opacity-40 flex items-center gap-1.5"
+          >
+            {act.isPending && act.variables?.action === "add-marketplace" ? <Loader2 size={11} className="animate-spin" /> : <Plus size={11} />} Añadir marketplace
+          </button>
+        </form>
+      </section>
     </div>
   );
 }
 
-function Section({ label, children }: { label: string; children: React.ReactNode }) {
+// ── Skills ─────────────────────────────────────────────────────────────────
+
+function SkillsView({ skills, query, onInstall }: { skills: LibrarySkill[]; query: string; onInstall: () => void }) {
+  const act = useLibraryAction();
+  const shown = skills.filter((s) => !query || `${s.name} ${s.description}`.toLowerCase().includes(query));
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <span className="label-industrial">{label}</span>
-        <div className="flex-1 h-px" style={{ background: "rgba(255,255,255,0.04)" }} />
+    <div className="space-y-5">
+      <div className="flex items-center justify-between gap-4">
+        <p className="text-xs text-muted">Tus skills están en ~/.claude/skills; las de los plugins vienen con cada plugin.</p>
+        <button onClick={onInstall} className="h-8 px-4 rounded-full text-xs font-medium bg-[#F2F2F2] text-black flex items-center gap-1.5 flex-shrink-0">
+          <Plus size={11} /> Añadir skill
+        </button>
       </div>
-      {children}
-    </div>
-  );
-}
-
-function Scanning() {
-  return (
-    <div className="flex items-center justify-center py-6">
-      <span className="label-industrial">SCANNING SYSTEM…</span>
-    </div>
-  );
-}
-
-function Empty({ label }: { label: string }) {
-  return (
-    <div
-      className="flex items-center justify-center py-6 rounded"
-      style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.04)" }}
-    >
-      <span className="label-industrial" style={{ color: "rgba(255,255,255,0.15)" }}>
-        {label.toUpperCase()}
-      </span>
+      {act.error && <Notice>{act.error}</Notice>}
+      <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))" }}>
+        {shown.map((s) => (
+          <div key={`${s.source}/${s.name}`} className="group rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4">
+            <div className="flex items-center gap-3">
+              <span className="w-8 h-8 rounded-lg flex items-center justify-center bg-white/[0.06] text-chrome flex-shrink-0"><Sparkles size={14} /></span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-platinum truncate">{s.name}</p>
+                <p className="text-2xs text-muted">{s.source === "user" ? "Tuya" : `Plugin ${s.source}`}</p>
+              </div>
+              {s.source === "user" && (
+                <button
+                  onClick={() => act.mutate({ action: "remove-skill", target: s.name })}
+                  disabled={act.isPending}
+                  title="Eliminar skill"
+                  className="w-7 h-7 rounded-md flex items-center justify-center text-muted hover:text-chrome hover:bg-white/[0.06] opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                  {act.isPending && act.variables?.target === s.name ? <Loader2 size={11} className="animate-spin" /> : <Trash2 size={12} />}
+                </button>
+              )}
+            </div>
+            <p className="text-xs text-muted mt-3 line-clamp-3">{s.description || "Sin descripción."}</p>
+          </div>
+        ))}
+      </div>
+      {shown.length === 0 && <p className="text-xs text-muted">No hay skills{query ? " que coincidan" : " todavía"}.</p>}
     </div>
   );
 }

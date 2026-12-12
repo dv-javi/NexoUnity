@@ -11,15 +11,15 @@ interface DockModule {
 }
 
 const TOP_MODULES: DockModule[] = [
-  { id: "home",         icon: Home,    section: "home",      label: "Home" },
-  { id: "workspace",    icon: Layers,  section: "workspace", label: "Workspace" },
-  { id: "agents",       icon: Bot,     section: "agents",    label: "Agents" },
-  { id: "intelligence", icon: Brain,   section: "accounts",  label: "Intelligence" },
-  { id: "extensions",   icon: Puzzle,  section: "extensions",label: "Extensions" },
+  { id: "home",         icon: Home,    section: "home",      label: "Inicio" },
+  { id: "workspace",    icon: Layers,  section: "workspace", label: "Espacio de trabajo" },
+  { id: "agents",       icon: Bot,     section: "agents",    label: "Agentes" },
+  { id: "intelligence", icon: Brain,   section: "accounts",  label: "Inteligencia" },
+  { id: "extensions",   icon: Puzzle,  section: "extensions",label: "Extensiones" },
 ];
 
 const SYSTEM_MODULE: DockModule = {
-  id: "system", icon: Settings, section: "settings", label: "System",
+  id: "system", icon: Settings, section: "settings", label: "Sistema",
 };
 
 export function ModuleDock() {

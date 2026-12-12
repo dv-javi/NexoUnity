@@ -84,6 +84,8 @@ pub fn run() {
             commands::accounts::account_login,
             commands::accounts::account_logout,
             commands::accounts::list_accounts,
+            commands::library::library_list,
+            commands::library::library_action,
             commands::usage::provider_usage,
             commands::connections::disconnect_provider,
             commands::connections::list_connected_keys,

@@ -52,15 +52,15 @@ async function deleteAgent(id: string): Promise<void> {
 // ── ROLE definitions ───────────────────────────────────────────────────────────
 
 const ROLES: { id: AgentRole; label: string; desc: string }[] = [
-  { id: "architect",     label: "Architect",     desc: "System design, ADRs, tech decisions" },
-  { id: "developer",     label: "Developer",     desc: "Feature implementation, refactoring" },
-  { id: "reviewer",      label: "Reviewer",      desc: "Code review, PR analysis" },
-  { id: "debugger",      label: "Debugger",      desc: "Root cause analysis, stack traces" },
-  { id: "researcher",    label: "Researcher",    desc: "Information gathering, synthesis" },
-  { id: "security",      label: "Security",      desc: "Vulnerability scanning, threat modeling" },
-  { id: "qa",            label: "QA",            desc: "Test planning, test generation" },
-  { id: "devops",        label: "DevOps",        desc: "CI/CD, infrastructure, deployments" },
-  { id: "documentation", label: "Docs",          desc: "Technical writing, API documentation" },
+  { id: "architect",     label: "Arquitecto",    desc: "Diseño de sistemas, ADRs, decisiones técnicas" },
+  { id: "developer",     label: "Desarrollador", desc: "Implementación de funciones, refactorización" },
+  { id: "reviewer",      label: "Revisor",       desc: "Revisión de código y de PRs" },
+  { id: "debugger",      label: "Depurador",     desc: "Causa raíz de errores, trazas" },
+  { id: "researcher",    label: "Investigador",  desc: "Buscar y resumir información" },
+  { id: "security",      label: "Seguridad",     desc: "Vulnerabilidades y modelado de amenazas" },
+  { id: "qa",            label: "QA",            desc: "Planes de prueba y tests" },
+  { id: "devops",        label: "DevOps",        desc: "CI/CD, infraestructura, despliegues" },
+  { id: "documentation", label: "Documentación", desc: "Redacción técnica, documentación de APIs" },
 ];
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -87,8 +87,7 @@ export function AgentsPage() {
         style={{ height: 44, borderBottom: "1px solid rgba(255,255,255,0.05)" }}
       >
         <div className="flex items-center gap-3">
-          <span className="text-sm font-medium text-platinum">Agents</span>
-          <span className="module-id">MODULE 03</span>
+          <span className="text-sm font-medium text-platinum">Agentes</span>
           {agents.length > 0 && (
             <span
               className="font-mono text-2xs px-1.5 py-0.5 rounded"
@@ -104,7 +103,7 @@ export function AgentsPage() {
           style={{ border: "1px solid rgba(255,255,255,0.08)" }}
         >
           <Plus size={11} />
-          New Agent
+          Nuevo agente
         </button>
       </div>
 
@@ -117,7 +116,7 @@ export function AgentsPage() {
 
       {isLoading ? (
         <div className="flex-1 flex items-center justify-center">
-          <span className="label-industrial">LOADING AGENTS</span>
+          <span className="label-industrial">CARGANDO AGENTES</span>
         </div>
       ) : agents.length === 0 ? (
         <EmptyAgents onNew={() => setShowNew(true)} />
@@ -204,7 +203,7 @@ function NewAgentForm({ onDone, onCancel }: { onDone: () => void; onCancel: () =
         value={name}
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter") handleCreate(); if (e.key === "Escape") onCancel(); }}
-        placeholder="Agent name…"
+        placeholder="Nombre del agente…"
         className="flex-1 bg-transparent text-sm text-platinum placeholder:text-muted outline-none"
       />
       <select
@@ -221,9 +220,9 @@ function NewAgentForm({ onDone, onCancel }: { onDone: () => void; onCancel: () =
         className="h-7 px-3 rounded text-xs disabled:opacity-30 hover:opacity-80 transition-opacity"
         style={{ background: "rgba(255,255,255,0.08)", color: "#C7C7C7" }}
       >
-        Create
+        Crear
       </button>
-      <button onClick={onCancel} className="text-muted hover:text-chrome text-xs transition-colors px-1">Cancel</button>
+      <button onClick={onCancel} className="text-muted hover:text-chrome text-xs transition-colors px-1">Cancelar</button>
     </div>
   );
 }
@@ -239,9 +238,9 @@ function EmptyAgents({ onNew }: { onNew: () => void }) {
           03
         </div>
         <div className="flex flex-col gap-1.5">
-          <h2 className="text-sm font-medium text-platinum">No agents defined</h2>
+          <h2 className="text-sm font-medium text-platinum">Aún no hay agentes</h2>
           <p className="text-xs text-muted leading-relaxed">
-            Create specialized agents with predefined roles, providers, and system prompts.
+            Crea agentes especializados con un rol, un proveedor y unas instrucciones propias.
           </p>
         </div>
         <button
@@ -250,7 +249,7 @@ function EmptyAgents({ onNew }: { onNew: () => void }) {
           style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color: "#C7C7C7" }}
         >
           <Plus size={11} />
-          Create first agent
+          Crear el primer agente
         </button>
       </div>
     </div>
