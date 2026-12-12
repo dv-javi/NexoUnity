@@ -98,7 +98,12 @@ function SignInScreen() {
           </div>
         )}
         {signIn.isPending && (
-          <p className="text-2xs text-muted mt-3">Termina en el navegador; Nexo continúa solo al volver.</p>
+          <p className="text-2xs text-muted mt-3">
+            Termina en el navegador; Nexo continúa solo al volver.{" "}
+            <button onClick={() => void ipc.auth.cancel()} className="underline text-chrome hover:text-platinum">
+              Cancelar
+            </button>
+          </p>
         )}
         {error && <p className="text-2xs mt-3" style={{ color: "#EF4444" }}>{error}</p>}
         {!configured && (

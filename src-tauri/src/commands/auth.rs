@@ -34,6 +34,9 @@ const SERVICE: &str = "com.nexoenvironment.harness";
 const REFRESH_KEY: &str = "auth:clerk-refresh-token";
 const SIGN_IN_TIMEOUT_SECS: u64 = 300;
 
+/// Lets the UI abandon a sign-in left open in the browser.
+static CANCEL: tokio::sync::Notify = tokio::sync::Notify::const_new();
+
 fn redirect_uri() -> String {
     format!("http://127.0.0.1:{CALLBACK_PORT}/callback")
 }
@@ -194,12 +197,14 @@ pub async fn auth_sign_in() -> AuthResult {
     let wait = tokio::time::timeout(
         std::time::Duration::from_secs(SIGN_IN_TIMEOUT_SECS),
         wait_for_code(listener, &state),
-    )
-    .await;
-    let code = match wait {
-        Ok(Ok(code)) => code,
-        Ok(Err(e)) => return err(e.to_string()),
-        Err(_) => return err("Se agotó el tiempo para iniciar sesión"),
+    );
+    let code = tokio::select! {
+        r = wait => match r {
+            Ok(Ok(code)) => code,
+            Ok(Err(e)) => return err(e.to_string()),
+            Err(_) => return err("Se agotó el tiempo para iniciar sesión"),
+        },
+        _ = CANCEL.notified() => return err("Inicio de sesión cancelado"),
     };
 
     let tokens = match token_request(&[
@@ -221,6 +226,11 @@ pub async fn auth_sign_in() -> AuthResult {
         }
         Err(e) => err(e.to_string()),
     }
+}
+
+#[tauri::command]
+pub fn auth_cancel() {
+    CANCEL.notify_waiters();
 }
 
 #[tauri::command]

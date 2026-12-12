@@ -87,6 +87,7 @@ pub fn run() {
             commands::auth::auth_restore,
             commands::auth::auth_sign_in,
             commands::auth::auth_sign_out,
+            commands::auth::auth_cancel,
             commands::window::finish_splash,
             commands::window::replay_splash,
             commands::updater::check_update,

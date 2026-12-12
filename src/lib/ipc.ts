@@ -134,6 +134,7 @@ export const ipc = {
     /** Opens the browser and resolves once the user finishes (or 5 min pass). */
     signIn: () => invoke<AuthResult>("auth_sign_in"),
     signOut: () => invoke<boolean>("auth_sign_out"),
+    cancel: () => invoke<void>("auth_cancel"),
   },
 
   window: {
