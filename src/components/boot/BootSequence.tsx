@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef } from "react";
-import { GraffitiSequence } from "./GraffitiSequence";
+import { OpeningSequence } from "./OpeningSequence";
 import { useBootStore } from "@/stores/bootStore";
 
 // Hard deadline — absolute ceiling on boot time regardless of animation state.
-const MAX_BOOT_MS = 12_000;
+const MAX_BOOT_MS = 8_000;
 
 interface Props {
   onDone: () => void;
@@ -39,5 +39,5 @@ export function BootSequence({ onDone }: Props) {
 
   if (reducedMotion || mode === "instant") return null;
 
-  return <GraffitiSequence mode={mode} onDone={safeOnDone} />;
+  return <OpeningSequence mode={mode} onDone={safeOnDone} />;
 }

@@ -6,3 +6,4 @@ pub mod pty;
 pub mod system;
 pub mod updater;
 pub mod window;
+pub mod connections;

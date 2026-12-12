@@ -83,6 +83,15 @@ export const ipc = {
       invoke<ModelInfo[]>("list_provider_models", { providerId, endpoint }),
     checkAuth: (providerId: string) =>
       invoke<ProviderAuthStatus>("check_provider_auth", { providerId }),
+    /** Validates the key against the provider, then stores it in the Keychain. */
+    connectApiKey: (providerId: string, key: string) =>
+      invoke<ConnectResult>("connect_api_key", { providerId, key }),
+    disconnect: (providerId: string) =>
+      invoke<ConnectResult>("disconnect_provider", { providerId }),
+    /** Provider ids with a stored key (never the keys themselves). */
+    connectedKeys: () => invoke<string[]>("list_connected_keys"),
+    openCliLogin: (providerId: string) =>
+      invoke<ConnectResult>("open_cli_login", { providerId }),
   },
 
   pty: {
@@ -111,6 +120,10 @@ export const ipc = {
 
   mcp: {
     listServers: () => invoke<McpServer[]>("list_mcp_servers"),
+    /** target: a command line (`npx -y pkg`) or an http(s) URL */
+    add: (name: string, target: string) =>
+      invoke<ConnectResult>("add_mcp_server", { name, target }),
+    remove: (name: string) => invoke<ConnectResult>("remove_mcp_server", { name }),
   },
 
   window: {
@@ -132,4 +145,10 @@ export interface McpServer {
   args: string[];
   source: string;
   reachable: boolean;
+  editable: boolean;
+}
+
+export interface ConnectResult {
+  ok: boolean;
+  error: string | null;
 }

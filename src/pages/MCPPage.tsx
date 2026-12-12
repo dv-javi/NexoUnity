@@ -1,5 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
-import { RefreshCw, Terminal, CheckCircle2, XCircle, FolderOpen } from "lucide-react";
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { RefreshCw, Terminal, CheckCircle2, XCircle, FolderOpen, Plus, Trash2, Globe } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ipc } from "@/lib/ipc";
 import type { McpServer } from "@/lib/ipc";
@@ -12,6 +13,7 @@ export function MCPPage() {
   });
 
   const reachable = servers.filter((s) => s.reachable).length;
+  const [adding, setAdding] = useState(false);
 
   return (
     <div className="flex flex-col h-full" style={{ background: "#000000" }}>
@@ -29,6 +31,7 @@ export function MCPPage() {
             </span>
           )}
         </div>
+        <div className="flex items-center gap-2">
         <button
           onClick={() => refetch()}
           disabled={isFetching}
@@ -38,14 +41,25 @@ export function MCPPage() {
           <RefreshCw size={11} className={isFetching ? "animate-spin" : ""} />
           Scan
         </button>
+        <button
+          onClick={() => setAdding((a) => !a)}
+          className="flex items-center gap-1.5 h-7 px-2.5 rounded text-xs text-chrome hover:text-platinum transition-colors hover:bg-white/[0.06]"
+          style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
+        >
+          <Plus size={11} />
+          Add Server
+        </button>
+        </div>
       </div>
+
+      {adding && <AddServerForm onDone={() => setAdding(false)} />}
 
       {isLoading ? (
         <div className="flex-1 flex items-center justify-center">
           <span className="label-industrial">SCANNING FOR MCP SERVERS…</span>
         </div>
       ) : servers.length === 0 ? (
-        <EmptyState />
+        <EmptyState onAdd={() => setAdding(true)} />
       ) : (
         <ScrollArea className="flex-1">
           <div className="p-5 flex flex-col gap-3">
@@ -73,6 +87,12 @@ export function MCPPage() {
 }
 
 function ServerCard({ server: s }: { server: McpServer }) {
+  const qc = useQueryClient();
+  const remove = useMutation({
+    mutationFn: () => ipc.mcp.remove(s.name),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["mcp"] }),
+  });
+  const isUrl = /^https?:\/\//.test(s.command);
   return (
     <div
       className="flex items-center justify-between px-4 py-3 rounded-lg"
@@ -84,7 +104,7 @@ function ServerCard({ server: s }: { server: McpServer }) {
       }}
     >
       <div className="flex items-center gap-3 min-w-0">
-        <Terminal size={13} className="flex-shrink-0 text-muted" />
+        {isUrl ? <Globe size={13} className="flex-shrink-0 text-muted" /> : <Terminal size={13} className="flex-shrink-0 text-muted" />}
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="text-sm text-platinum">{s.name}</span>
@@ -107,40 +127,76 @@ function ServerCard({ server: s }: { server: McpServer }) {
             <span className="font-mono text-2xs" style={{ color: "rgba(239,68,68,0.6)" }}>NOT FOUND</span>
           </div>
         )}
+        {s.editable && (
+          <button
+            onClick={() => remove.mutate()}
+            disabled={remove.isPending}
+            title="Quitar servidor"
+            className="w-6 h-6 flex items-center justify-center rounded text-muted hover:text-chrome hover:bg-white/[0.04]"
+          >
+            <Trash2 size={11} />
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
-function EmptyState() {
+function EmptyState({ onAdd }: { onAdd: () => void }) {
   return (
     <div className="flex-1 flex items-center justify-center p-6">
-      <div className="flex flex-col items-center gap-5 max-w-sm text-center">
-        <div
-          className="font-mono text-6xl font-bold select-none"
-          style={{ color: "rgba(255,255,255,0.04)", letterSpacing: "-0.02em" }}
+      <div className="flex flex-col items-center gap-4 max-w-sm text-center">
+        <h2 className="text-base font-semibold text-platinum">Sin servidores MCP</h2>
+        <p className="text-sm text-muted leading-relaxed">
+          Añade uno aquí. Nexo también muestra los que tengas en Claude Desktop y Claude Code.
+        </p>
+        <button
+          onClick={onAdd}
+          className="flex items-center gap-1.5 h-8 px-3 rounded text-xs"
+          style={{ background: "#F2F2F2", color: "#000" }}
         >
-          09
-        </div>
-        <div className="flex flex-col gap-2">
-          <h2 className="text-base font-semibold text-platinum">No MCP servers found</h2>
-          <p className="text-sm text-muted leading-relaxed">
-            Configure MCP servers in Claude Desktop's config file at{" "}
-            <span className="font-mono text-chrome">
-              ~/Library/Application Support/Claude/claude_desktop_config.json
-            </span>
-          </p>
-        </div>
-        <div
-          className="w-full px-4 py-3 rounded text-left"
-          style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}
-        >
-          <p className="font-mono text-2xs leading-relaxed" style={{ color: "rgba(255,255,255,0.3)" }}>
-            {`{\n  "mcpServers": {\n    "my-server": {\n      "command": "node",\n      "args": ["path/to/server.js"]\n    }\n  }\n}`}
-          </p>
-        </div>
+          <Plus size={11} /> Añadir servidor MCP
+        </button>
       </div>
     </div>
+  );
+}
+
+function AddServerForm({ onDone }: { onDone: () => void }) {
+  const qc = useQueryClient();
+  const [name, setName] = useState("");
+  const [target, setTarget] = useState("");
+  const add = useMutation({
+    mutationFn: () => ipc.mcp.add(name, target),
+    onSuccess: (r) => {
+      if (!r.ok) return;
+      qc.invalidateQueries({ queryKey: ["mcp"] });
+      onDone();
+    },
+  });
+  const field = "h-8 px-3 rounded text-xs text-platinum placeholder:text-muted outline-none font-mono";
+  const fieldStyle = { background: "#050505", border: "1px solid rgba(255,255,255,0.1)" };
+  const error = add.data && !add.data.ok ? add.data.error : add.error ? String(add.error) : null;
+  return (
+    <form
+      onSubmit={(e) => { e.preventDefault(); add.mutate(); }}
+      className="flex-shrink-0 flex flex-col gap-2 px-5 py-4"
+      style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}
+    >
+      <div className="flex items-center gap-2">
+        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="nombre" className={field + " w-40"} style={fieldStyle} />
+        <input value={target} onChange={(e) => setTarget(e.target.value)} placeholder="npx -y @modelcontextprotocol/server-filesystem ~/Documents  ·  o  https://…/mcp" className={field + " flex-1"} style={fieldStyle} />
+        <button
+          type="submit"
+          disabled={!name.trim() || !target.trim() || add.isPending}
+          className="h-8 px-3 rounded text-xs disabled:opacity-40"
+          style={{ background: "#F2F2F2", color: "#000" }}
+        >
+          Guardar
+        </button>
+      </div>
+      {error && <p className="text-2xs" style={{ color: "#EF4444" }}>{error}</p>}
+    </form>
   );
 }
 

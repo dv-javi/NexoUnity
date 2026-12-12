@@ -16,6 +16,8 @@ pub fn run() {
         )
         .init();
 
+    commands::connections::fix_path_env();
+
     let pty_sessions: PtySessionsState = Arc::new(Mutex::new(HashMap::new()));
 
     tauri::Builder::default()
@@ -75,6 +77,12 @@ pub fn run() {
             commands::agents::check_provider_auth,
             commands::agents::start_agent_session,
             commands::mcp::list_mcp_servers,
+            commands::mcp::add_mcp_server,
+            commands::mcp::remove_mcp_server,
+            commands::connections::connect_api_key,
+            commands::connections::disconnect_provider,
+            commands::connections::list_connected_keys,
+            commands::connections::open_cli_login,
             commands::window::finish_splash,
             commands::window::replay_splash,
             commands::updater::check_update,

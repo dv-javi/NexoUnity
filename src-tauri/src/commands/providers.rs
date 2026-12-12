@@ -30,10 +30,10 @@ pub async fn detect_providers() -> Vec<DetectedProvider> {
 
     vec![
         detect_claude_code(&home),
-        detect_ollama(),
+        detect_ollama().await,
         detect_codex(),
         detect_gemini_cli(),
-        detect_omni_route(),
+        detect_omni_route().await,
     ]
 }
 
@@ -74,7 +74,7 @@ fn detect_claude_code(home: &str) -> DetectedProvider {
     }
 }
 
-fn detect_ollama() -> DetectedProvider {
+async fn detect_ollama() -> DetectedProvider {
     let which = Command::new("which").arg("ollama").output();
     let path = which
         .ok()
@@ -97,7 +97,8 @@ fn detect_ollama() -> DetectedProvider {
         id: "ollama".to_string(),
         name: "Ollama".to_string(),
         provider_type: "local".to_string(),
-        detected: path.is_some(),
+        // Ollama.app ships its CLI inside the bundle; a running server counts too.
+        detected: path.is_some() || is_up("http://localhost:11434").await,
         version,
         path,
         config_path: None,
@@ -148,14 +149,14 @@ fn detect_gemini_cli() -> DetectedProvider {
     }
 }
 
-fn detect_omni_route() -> DetectedProvider {
-    // OmniRoute is a local gateway — detect by probing the default port
-    // This is a sync check; actual reachability tested via get_provider_status
+async fn detect_omni_route() -> DetectedProvider {
+    // OmniRoute is a local gateway — detected when its default port answers
+    let up = is_up("http://localhost:20128").await;
     DetectedProvider {
         id: "omni-route".to_string(),
         name: "OmniRoute".to_string(),
         provider_type: "gateway".to_string(),
-        detected: false, // set after health check
+        detected: up,
         version: None,
         path: None,
         config_path: None,
@@ -200,4 +201,11 @@ async fn check_http_health(id: &str, url: &str) -> ProviderStatus {
             error: Some(e.to_string()),
         },
     }
+}
+
+async fn is_up(url: &str) -> bool {
+    let Ok(client) = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_millis(800))
+        .build() else { return false };
+    client.get(url).send().await.is_ok()
 }
