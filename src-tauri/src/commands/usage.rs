@@ -126,7 +126,15 @@ fn chrono_like_parse(t: &str) -> Option<i64> {
 
 fn codex_usage() -> Option<ProviderUsage> {
     let home = std::env::var("HOME").ok()?;
-    codex_usage_at(&Path::new(&home).join(".codex"))
+    let codex_home = Path::new(&home).join(".codex");
+    let mut u = codex_usage_at(&codex_home)?;
+    if let Some(p) = super::accounts::codex_plan(&codex_home) {
+        if u.plan.as_deref().is_some_and(|lp| !lp.eq_ignore_ascii_case(&p)) {
+            return None; // limits from an older plan
+        }
+        u.plan = Some(p);
+    }
+    Some(u)
 }
 
 /// Usage for one Codex home (the default ~/.codex or an extra account's CODEX_HOME).

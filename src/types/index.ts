@@ -246,6 +246,7 @@ export interface ProviderAccount {
   providerId: string;
   slot: string;
   email: string | null;
+  plan: string | null;
   isDefault: boolean;
   usage: ProviderUsage | null;
 }

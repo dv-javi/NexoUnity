@@ -16,6 +16,8 @@ pub struct Account {
     pub provider_id: String,
     pub slot: String,
     pub email: Option<String>,
+    /// Plan from the sign-in itself (e.g. "Plus"), when the tool exposes it.
+    pub plan: Option<String>,
     pub is_default: bool,
     pub usage: Option<ProviderUsage>,
 }
@@ -44,11 +46,26 @@ fn slot_env(provider: &str, dir: &Path) -> Vec<(&'static str, String)> {
     }
 }
 
-fn jwt_email(token: &str) -> Option<String> {
+fn jwt_claims(token: &str) -> Option<Value> {
     use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
     let payload = token.split('.').nth(1)?;
-    let v: Value = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(payload.trim_end_matches('=')).ok()?).ok()?;
-    v.get("email").and_then(Value::as_str).map(String::from)
+    serde_json::from_slice(&URL_SAFE_NO_PAD.decode(payload.trim_end_matches('=')).ok()?).ok()
+}
+
+fn jwt_email(token: &str) -> Option<String> {
+    jwt_claims(token)?.get("email").and_then(Value::as_str).map(String::from)
+}
+
+fn capitalize(p: &str) -> String {
+    let mut c = p.chars();
+    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+}
+
+/// ChatGPT plan ("plus", "pro", "free"…) from the Codex sign-in token.
+pub(crate) fn codex_plan(codex_home: &Path) -> Option<String> {
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(codex_home.join("auth.json")).ok()?).ok()?;
+    let claims = jwt_claims(v.pointer("/tokens/id_token")?.as_str()?)?;
+    claims.pointer("/https:~1~1api.openai.com~1auth/chatgpt_plan_type")?.as_str().map(capitalize)
 }
 
 /// Some(email-or-None) when the folder holds a signed-in account, None when it does not.
@@ -102,10 +119,17 @@ pub async fn list_accounts(app: tauri::AppHandle) -> Vec<Account> {
         }
         for (slot, dir) in slots {
             if let Some(email) = signed_in(provider, dir.as_deref()).await {
-                let usage = (provider == "codex")
-                    .then(|| super::usage::codex_usage_at(&dir.clone().unwrap_or_else(|| home().join(".codex"))))
-                    .flatten();
-                out.push(Account { provider_id: provider.into(), is_default: dir.is_none(), slot, email, usage });
+                let codex_home = dir.clone().unwrap_or_else(|| home().join(".codex"));
+                let plan = (provider == "codex").then(|| codex_plan(&codex_home)).flatten();
+                let mut usage = (provider == "codex").then(|| super::usage::codex_usage_at(&codex_home)).flatten();
+                if let (Some(u), Some(p)) = (usage.as_mut(), &plan) {
+                    // The log is a snapshot from the last Codex run; limits from another plan no longer apply.
+                    if u.plan.as_deref().is_some_and(|lp| !lp.eq_ignore_ascii_case(p)) {
+                        u.windows.clear();
+                    }
+                    u.plan = Some(p.clone());
+                }
+                out.push(Account { provider_id: provider.into(), is_default: dir.is_none(), slot, email, plan, usage });
             }
         }
     }
@@ -211,7 +235,7 @@ pub async fn account_logout(app: tauri::AppHandle, provider_id: String, slot: St
 
 #[cfg(test)]
 mod tests {
-    use super::jwt_email;
+    use super::{codex_plan, jwt_email};
 
     #[test]
     fn reads_email_from_id_token() {
@@ -219,5 +243,16 @@ mod tests {
         let tok = format!("h.{}.s", URL_SAFE_NO_PAD.encode(r#"{"email":"a@b.co"}"#));
         assert_eq!(jwt_email(&tok).as_deref(), Some("a@b.co"));
         assert_eq!(jwt_email("bad"), None);
+    }
+
+    #[test]
+    fn reads_chatgpt_plan_from_sign_in() {
+        use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+        let claims = URL_SAFE_NO_PAD.encode(r#"{"https://api.openai.com/auth":{"chatgpt_plan_type":"plus"}}"#);
+        let dir = std::env::temp_dir().join(format!("nexo-codex-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("auth.json"), format!(r#"{{"tokens":{{"id_token":"h.{claims}.s"}}}}"#)).unwrap();
+        assert_eq!(codex_plan(&dir).as_deref(), Some("Plus"));
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

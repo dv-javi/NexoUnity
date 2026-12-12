@@ -240,7 +240,7 @@ function ProviderCard({
               key={a.slot}
               icon={<Initial text={a.email ?? brand} />}
               title={a.email ?? `Cuenta ${i + 1}`}
-              subtitle={[a.isDefault ? "Principal" : `Cuenta ${i + 1}`, u?.plan].filter(Boolean).join(" · ")}
+              subtitle={[a.isDefault ? "Principal" : `Cuenta ${i + 1}`, a.plan ?? u?.plan].filter(Boolean).join(" · ")}
               meter={top ? { pct: top.usedPercent, label: top.label } : undefined}
               busy={pending === "logout" && act.variables?.slot === a.slot}
               onRemove={() => act.mutate({ kind: "logout", slot: a.slot })}
