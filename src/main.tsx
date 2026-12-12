@@ -4,18 +4,20 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./styles/globals.css";
 import App from "./App";
 import { SplashApp } from "@/components/boot/SplashApp";
+import { NotchApp } from "@/components/notch/NotchApp";
 
-function isSplashWindow() {
+function windowLabel() {
   try {
-    return getCurrentWindow().label === "splash";
+    return getCurrentWindow().label;
   } catch {
-    return false; // plain browser (vite dev / e2e): no Tauri runtime
+    return "main"; // plain browser (vite dev / e2e): no Tauri runtime
   }
 }
 
-const splash = isSplashWindow();
-if (splash) document.documentElement.classList.add("splash");
+const label = windowLabel().startsWith("notch-") ? "notch" : windowLabel();
+// Both extra windows are transparent: only what they draw shows.
+if (label === "splash" || label === "notch") document.documentElement.classList.add("splash");
 
 createRoot(document.getElementById("root")!).render(
-  <StrictMode>{splash ? <SplashApp /> : <App />}</StrictMode>
+  <StrictMode>{label === "splash" ? <SplashApp /> : label === "notch" ? <NotchApp /> : <App />}</StrictMode>
 );

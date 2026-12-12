@@ -108,6 +108,11 @@ export const ipc = {
       invoke<ConnectResult>("open_cli_login", { providerId }),
   },
 
+  notch: {
+    show: (visible: boolean) => invoke<void>("notch_show", { visible }),
+    expand: (expanded: boolean, focus = false) => invoke<void>("notch_expand", { expanded, focus }),
+  },
+
   library: {
     list: () => invoke<Library>("library_list"),
     act: (action: LibraryAction, target: string) => invoke<ConnectResult>("library_action", { action, target }),
@@ -134,6 +139,10 @@ export const ipc = {
       sessionId: string;
       cwd?: string;
       prompt?: string;
+      /** Claude Code: continue this conversation. */
+      resume?: string;
+      /** Claude Code: tools the user has just allowed. */
+      allowedTools?: string[];
     }) => invoke<{ pty_id: string }>("start_agent_session", opts),
   },
 

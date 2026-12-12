@@ -22,7 +22,13 @@ import { AuthGate } from "@/components/auth/AuthGate";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { UpdateBanner } from "@/components/layout/UpdateBanner";
 import { useAppStore, getActiveModule } from "@/stores/app";
-import type { NavSection } from "@/types";
+import type { AgentResult, NavSection } from "@/types";
+import { useEffect } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { useQueryClient } from "@tanstack/react-query";
+import { ipc } from "@/lib/ipc";
+import { dbSessions } from "@/lib/db";
+import { useBootStore } from "@/stores/bootStore";
 
 const qc = new QueryClient({
   defaultOptions: {
@@ -52,7 +58,24 @@ function AppShell() {
   );
 }
 
+/** Keeps the notch window in step with Settings, and stores every agent run's result. */
+function useNotchBridge() {
+  const notch = useBootStore((s) => s.notch);
+  const qc = useQueryClient();
+  useEffect(() => {
+    void ipc.notch.show(notch).catch(() => {});
+  }, [notch]);
+  useEffect(() => {
+    const off = listen<AgentResult>("agent:result", async (e) => {
+      await dbSessions.recordResult(e.payload).catch(() => {});
+      void qc.invalidateQueries({ queryKey: ["sessions"] });
+    });
+    return () => void off.then((f) => f());
+  }, [qc]);
+}
+
 function MainShell() {
+  useNotchBridge();
   const { activeSection, contextPanelOpen } = useAppStore();
   const activeModule = getActiveModule(activeSection);
   const showPanel = contextPanelOpen && activeModule !== "home";

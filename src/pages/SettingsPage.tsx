@@ -112,7 +112,7 @@ function Btn({ onClick, disabled, children, primary }: { onClick: () => void; di
 // ── Sections ───────────────────────────────────────────────────────────────
 
 function GeneralSection() {
-  const { mode, setMode } = useBootStore();
+  const { mode, setMode, notch, setNotch } = useBootStore();
   const [replaying, setReplaying] = useState(false);
 
   return (
@@ -134,6 +134,10 @@ function GeneralSection() {
             </button>
           ))}
         </div>
+      </Row>
+      <Separator />
+      <Row title="Notch" hint="Arriba en el centro de la pantalla: uso de tus planes, permisos que piden tus agentes y tus chats.">
+        <Btn onClick={() => setNotch(!notch)}>{notch ? "Ocultar" : "Mostrar"}</Btn>
       </Row>
       <Separator />
       <Row title="Ver la animación otra vez">

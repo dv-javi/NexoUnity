@@ -84,7 +84,14 @@ pub async fn start_agent_session(
     session_id: String,
     cwd: Option<String>,
     prompt: Option<String>,
+    // Claude Code only: continue an earlier conversation, and tools the user has just allowed.
+    resume: Option<String>,
+    allowed_tools: Option<Vec<String>>,
 ) -> Result<AgentSessionResult, String> {
+    let token = |t: &String| !t.is_empty() && !t.starts_with('-') && t.chars().all(|c| c.is_ascii_alphanumeric() || "_-:".contains(c));
+    if resume.iter().chain(allowed_tools.iter().flatten()).any(|t| !token(t)) {
+        return Err("Petición no válida".into());
+    }
     let (cmd_name, args) = match provider_id.as_str() {
         "claude-code" => {
             let mut a = vec![
@@ -92,6 +99,13 @@ pub async fn start_agent_session(
                 "stream-json".to_string(),
                 "--verbose".to_string(),
             ];
+            if let Some(id) = resume {
+                a.extend(["--resume".to_string(), id]);
+            }
+            if let Some(tools) = allowed_tools.filter(|t| !t.is_empty()) {
+                a.push("--allowedTools".to_string());
+                a.extend(tools);
+            }
             if let Some(p) = prompt {
                 a.push("--print".to_string());
                 a.push(p);
@@ -139,14 +153,29 @@ pub async fn start_agent_session(
     // Streaming reader — emits `agent:data:{session_id}` with raw chunks
     let app_clone = app.clone();
     let emit_id = session_id.clone();
+    let parse = provider_id == "claude-code";
+    let result_provider = provider_id.clone();
     std::thread::spawn(move || {
         let mut buf = [0u8; 8192];
         let mut reader = reader;
+        let (mut pending, mut tally) = (String::new(), Tally::default());
         loop {
             match reader.read(&mut buf) {
                 Ok(0) => break,
                 Ok(n) => {
                     let data = String::from_utf8_lossy(&buf[..n]).into_owned();
+                    if parse {
+                        // stream-json: one event per line; the last one carries the summary, tokens and denials.
+                        pending.push_str(&data);
+                        while let Some(i) = pending.find('\n') {
+                            let line: String = pending.drain(..=i).collect();
+                            if let Some(mut r) = tally.line(&line) {
+                                r.session_id = emit_id.clone();
+                                r.provider_id = result_provider.clone();
+                                let _ = app_clone.emit("agent:result", r);
+                            }
+                        }
+                    }
                     let _ = app_clone.emit(&format!("agent:data:{emit_id}"), data);
                 }
                 Err(_) => break,
@@ -177,3 +206,96 @@ pub async fn start_agent_session(
     Ok(AgentSessionResult { pty_id })
 }
 
+
+// ── Result of a Claude Code run (for the notch and the session list) ─────────
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct Denial {
+    pub tool: String,
+    pub detail: String,
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentResult {
+    pub session_id: String,
+    pub provider_id: String,
+    /// Claude's own conversation id, to `--resume` it.
+    pub agent_session_id: Option<String>,
+    pub summary: String,
+    pub tools: Vec<(String, u32)>,
+    pub denials: Vec<Denial>,
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    pub is_error: bool,
+}
+
+/// Counts the tools a run used and turns its final `result` event into an AgentResult.
+#[derive(Default)]
+struct Tally {
+    tools: Vec<(String, u32)>,
+}
+
+impl Tally {
+    fn line(&mut self, line: &str) -> Option<AgentResult> {
+        let v: serde_json::Value = serde_json::from_str(line.trim()).ok()?;
+        let s = |v: &serde_json::Value, k: &str| v.get(k).and_then(|x| x.as_str()).map(String::from);
+        match v.get("type")?.as_str()? {
+            "assistant" => {
+                for c in v.pointer("/message/content").and_then(|c| c.as_array()).into_iter().flatten() {
+                    if c.get("type").and_then(|t| t.as_str()) == Some("tool_use") {
+                        let name = s(c, "name").unwrap_or_default();
+                        match self.tools.iter_mut().find(|(n, _)| *n == name) {
+                            Some((_, k)) => *k += 1,
+                            None => self.tools.push((name, 1)),
+                        }
+                    }
+                }
+                None
+            }
+            "result" => {
+                let u = |k: &str| v.pointer(&format!("/usage/{k}")).and_then(|x| x.as_u64()).unwrap_or(0);
+                let denials = v.get("permission_denials").and_then(|d| d.as_array()).into_iter().flatten().map(|d| {
+                    let input = d.get("tool_input").cloned().unwrap_or_default();
+                    // The most telling field: the command, the file, the URL…
+                    let detail = ["command", "file_path", "url", "pattern", "path"].iter()
+                        .find_map(|k| s(&input, k))
+                        .unwrap_or_default();
+                    Denial { tool: s(d, "tool_name").unwrap_or_default(), detail: detail.chars().take(160).collect() }
+                }).collect();
+                Some(AgentResult {
+                    session_id: String::new(),
+                    provider_id: String::new(),
+                    agent_session_id: s(&v, "session_id"),
+                    summary: s(&v, "result").unwrap_or_default().chars().take(600).collect(),
+                    tools: std::mem::take(&mut self.tools),
+                    denials,
+                    input_tokens: u("input_tokens") + u("cache_creation_input_tokens") + u("cache_read_input_tokens"),
+                    output_tokens: u("output_tokens"),
+                    is_error: v.get("is_error").and_then(|x| x.as_bool()).unwrap_or(false),
+                })
+            }
+            _ => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_tools_tokens_and_denials_from_stream_json() {
+        let mut t = Tally::default();
+        assert!(t.line(r#"{"type":"system","subtype":"init"}"#).is_none());
+        assert!(t.line(r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit"},{"type":"text","text":"x"}]}}"#).is_none());
+        assert!(t.line(r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit"},{"type":"tool_use","name":"Bash"}]}}"#).is_none());
+        let r = t.line(r#"{"type":"result","is_error":false,"result":"Listo: tests verdes.","session_id":"abc-1","usage":{"input_tokens":10,"cache_read_input_tokens":90,"output_tokens":5},"permission_denials":[{"tool_name":"Bash","tool_input":{"command":"npm publish"}}]}"#).unwrap();
+        assert_eq!(r.summary, "Listo: tests verdes.");
+        assert_eq!(r.agent_session_id.as_deref(), Some("abc-1"));
+        assert_eq!(r.tools, vec![("Edit".into(), 2), ("Bash".into(), 1)]);
+        assert_eq!((r.input_tokens, r.output_tokens), (100, 5));
+        assert_eq!(r.denials, vec![Denial { tool: "Bash".into(), detail: "npm publish".into() }]);
+        assert!(t.line("not json").is_none());
+    }
+}

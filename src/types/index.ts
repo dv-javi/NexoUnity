@@ -281,3 +281,22 @@ export interface Library {
 }
 
 export type LibraryAction = "install" | "uninstall" | "enable" | "disable" | "add-marketplace" | "remove-skill";
+
+// ── Agent run results (Claude Code stream-json) ────────────────────────────
+
+export interface AgentDenial {
+  tool: string;
+  detail: string;
+}
+
+export interface AgentResult {
+  sessionId: string;
+  providerId: string;
+  agentSessionId: string | null;
+  summary: string;
+  tools: [string, number][];
+  denials: AgentDenial[];
+  inputTokens: number;
+  outputTokens: number;
+  isError: boolean;
+}

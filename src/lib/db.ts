@@ -1,4 +1,5 @@
 import Database from "@tauri-apps/plugin-sql";
+import type { AgentResult } from "@/types";
 
 let _db: Database | null = null;
 
@@ -18,6 +19,12 @@ export interface DbSession {
   token_output: number;
   created_at: string;
   updated_at: string;
+  /** Claude's last result (first line: the tools it used), for the notch. */
+  summary?: string | null;
+  /** Claude's own conversation id, to continue the chat. */
+  agent_session_id?: string | null;
+  /** JSON [{tool, detail}] of tools Claude was not allowed to use, or null. */
+  permission_request?: string | null;
 }
 
 export interface DbTask {
@@ -112,6 +119,40 @@ export const dbSessions = {
   delete: async (id: string): Promise<void> => {
     const d = await db();
     await d.execute("DELETE FROM sessions WHERE id = ?", [id]);
+  },
+
+  /** Stores what a Claude run ended with: summary, tokens, conversation id and any permission it lacked. */
+  recordResult: async (r: AgentResult): Promise<void> => {
+    const d = await db();
+    const tools = r.tools.map(([n, k]) => (k > 1 ? `${n} ×${k}` : n)).join(", ");
+    const summary = (tools ? `Usó ${tools}\n` : "") + r.summary;
+    await d.execute(
+      `UPDATE sessions SET summary = ?, agent_session_id = COALESCE(?, agent_session_id), permission_request = ?,
+         token_input = token_input + ?, token_output = token_output + ?, status = ?, updated_at = datetime('now')
+       WHERE id = ?`,
+      [summary, r.agentSessionId, r.denials.length ? JSON.stringify(r.denials) : null,
+        r.inputTokens, r.outputTokens, r.isError ? "error" : "completed", r.sessionId],
+    );
+  },
+
+  /** Marks a run finished, unless its result already set the status. */
+  markDone: async (id: string): Promise<void> => {
+    const d = await db();
+    await d.execute("UPDATE sessions SET status = 'completed', updated_at = datetime('now') WHERE id = ? AND status = 'running'", [id]);
+  },
+
+  clearPermission: async (id: string): Promise<void> => {
+    const d = await db();
+    await d.execute("UPDATE sessions SET permission_request = NULL WHERE id = ?", [id]);
+  },
+
+  /** Tokens used today, per provider. */
+  tokensToday: async (): Promise<{ provider_id: string; input: number; output: number }[]> => {
+    const d = await db();
+    return d.select(
+      `SELECT provider_id, SUM(token_input) AS input, SUM(token_output) AS output FROM sessions
+       WHERE date(updated_at) = date('now') GROUP BY provider_id ORDER BY SUM(token_input + token_output) DESC`,
+    );
   },
 };
 

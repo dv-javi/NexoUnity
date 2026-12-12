@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schema.tauri.app/config/2/capability",
+  "identifier": "notch",
+  "description": "Notch window: reads and updates its own chat sessions; no fs or shell access",
+  "platforms": ["macOS"],
+  "windows": ["notch-*"],
+  "permissions": [
+    "core:default",
+    "sql:default",
+    "sql:allow-load",
+    "sql:allow-select",
+    "sql:allow-execute"
+  ]
+}

@@ -86,6 +86,8 @@ pub fn run() {
             commands::accounts::list_accounts,
             commands::library::library_list,
             commands::library::library_action,
+            commands::notch::notch_show,
+            commands::notch::notch_expand,
             commands::usage::provider_usage,
             commands::connections::disconnect_provider,
             commands::connections::list_connected_keys,
@@ -134,6 +136,12 @@ mod migrations {
                 version: 4,
                 description: "user accounts and their selected providers",
                 sql: include_str!("../migrations/004_user_accounts.sql"),
+                kind: tauri_plugin_sql::MigrationKind::Up,
+            },
+            Migration {
+                version: 5,
+                description: "session results for the notch",
+                sql: include_str!("../migrations/005_session_results.sql"),
                 kind: tauri_plugin_sql::MigrationKind::Up,
             },
         ]
