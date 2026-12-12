@@ -15,9 +15,15 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 /// Public values from the Clerk dashboard (safe to ship). Build-time env vars override them.
 const CLERK_FRONTEND_API: &str = match option_env!("NEXO_CLERK_FRONTEND_API") {
     Some(v) => v,
-    None => "", // e.g. "https://your-app.clerk.accounts.dev"
+    None => "https://epic-bream-537.clerk.accounts.dev",
 };
 const CLERK_CLIENT_ID: &str = match option_env!("NEXO_CLERK_CLIENT_ID") {
+    Some(v) => v,
+    None => "Zycej7s5CCzW3Ke8",
+};
+/// Only for a confidential Clerk OAuth app. Injected at build time from a CI secret and
+/// never committed; it still ends up inside the binary, so a Public + PKCE app is preferred.
+const CLERK_CLIENT_SECRET: &str = match option_env!("NEXO_CLERK_CLIENT_SECRET") {
     Some(v) => v,
     None => "",
 };
@@ -91,7 +97,11 @@ fn http() -> reqwest::Client {
 }
 
 async fn token_request(form: &[(&str, &str)]) -> anyhow::Result<TokenResponse> {
-    let r = http().post(endpoint("/oauth/token")).form(form).send().await?;
+    let mut form = form.to_vec();
+    if !CLERK_CLIENT_SECRET.is_empty() {
+        form.push(("client_secret", CLERK_CLIENT_SECRET));
+    }
+    let r = http().post(endpoint("/oauth/token")).form(&form).send().await?;
     if !r.status().is_success() {
         anyhow::bail!("Clerk rechazó el token (HTTP {})", r.status().as_u16());
     }
