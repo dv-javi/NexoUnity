@@ -21,8 +21,8 @@ y con un clic descarga, verifica la firma e instala la nueva versión.
 3. GitHub Actions (`.github/workflows/release.yml`) compila Apple Silicon e Intel, firma las
    actualizaciones y publica la release con `latest.json`, que es lo que lee el actualizador.
 
-Requiere los secretos del repo `TAURI_SIGNING_PRIVATE_KEY` (contenido de `.secrets/nexo-updater.key`)
-y `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (vacío). Guarda una copia de esa clave: sin ella no se
+Requiere el secreto del repo `TAURI_SIGNING_PRIVATE_KEY` (contenido de `.secrets/nexo-updater.key`;
+la clave no tiene contraseña, así que `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` no hace falta). Guarda una copia de esa clave: sin ella no se
 pueden firmar actualizaciones y los usuarios dejarían de recibirlas.
 
 ## Tech Stack
