@@ -60,16 +60,6 @@ export function ExtensionsPage() {
             <span className="label-industrial">{installed.length} ACTIVE</span>
           )}
         </div>
-        <span
-          className="font-mono text-2xs px-2 py-1 rounded"
-          style={{
-            background: "rgba(255,255,255,0.05)",
-            border: "1px solid rgba(255,255,255,0.1)",
-            color: "rgba(255,255,255,0.4)",
-          }}
-        >
-          PHASE 04 — PLANNED
-        </span>
       </div>
 
       <ScrollArea className="flex-1">

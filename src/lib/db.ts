@@ -3,7 +3,7 @@ import Database from "@tauri-apps/plugin-sql";
 let _db: Database | null = null;
 
 async function db(): Promise<Database> {
-  if (!_db) _db = await Database.load("sqlite:nexo_harness.db");
+  if (!_db) _db = await Database.load("sqlite:nexo_unity.db");
   return _db;
 }
 

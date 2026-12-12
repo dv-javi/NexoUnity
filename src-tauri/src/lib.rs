@@ -5,13 +5,14 @@ mod runtime;
 use commands::pty::PtySessionsState;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use tauri::Manager;
 use tracing_subscriber::{fmt, EnvFilter};
 
 pub fn run() {
     fmt()
         .with_env_filter(
             EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| EnvFilter::new("nexo_harness=info")),
+                .unwrap_or_else(|_| EnvFilter::new("nexo_unity=info")),
         )
         .init();
 
@@ -25,12 +26,30 @@ pub fn run() {
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_sql::Builder::default()
-                .add_migrations("sqlite:nexo_harness.db", migrations::get())
+                .add_migrations("sqlite:nexo_unity.db", migrations::get())
                 .build(),
         )
         .setup(|app| {
+            // One-time DB name migration: nexo_harness.db → nexo_unity.db
+            if let Ok(dir) = app.path().app_data_dir() {
+                let old_db = dir.join("nexo_harness.db");
+                let new_db = dir.join("nexo_unity.db");
+                if old_db.exists() && !new_db.exists() {
+                    match std::fs::rename(&old_db, &new_db) {
+                        Ok(_)  => tracing::info!("Migrated nexo_harness.db → nexo_unity.db"),
+                        Err(e) => tracing::warn!("DB migration failed: {e}"),
+                    }
+                }
+            }
+            // Fallback: never leave the main window hidden if the splash fails to report back.
+            let splash_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_secs(14)).await;
+                commands::window::reveal_main(&splash_handle);
+            });
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 if let Err(e) = runtime::init(handle).await {
@@ -56,9 +75,13 @@ pub fn run() {
             commands::agents::check_provider_auth,
             commands::agents::start_agent_session,
             commands::mcp::list_mcp_servers,
+            commands::window::finish_splash,
+            commands::window::replay_splash,
+            commands::updater::check_update,
+            commands::updater::install_update,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Nexo Harness");
+        .expect("error while running Nexo Unity");
 }
 
 mod migrations {

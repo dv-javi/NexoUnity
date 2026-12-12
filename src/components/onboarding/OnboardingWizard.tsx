@@ -26,7 +26,7 @@ interface Step {
 const STEPS: Step[] = [
   {
     id: "welcome",
-    title: "Welcome to Nexo Harness",
+    title: "Welcome to Nexo Unity",
     description: "Universal AI Agent Orchestration Platform",
     icon: Bot,
   },
@@ -146,7 +146,7 @@ export function OnboardingWizard() {
               </Button>
             )}
             <Button onClick={advance} className="gap-1.5">
-              {isLast ? "Open Nexo Harness" : "Continue"}
+              {isLast ? "Open Nexo Unity" : "Continue"}
               {!isLast && <ChevronRight size={14} />}
             </Button>
           </div>

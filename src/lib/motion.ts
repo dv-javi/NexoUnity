@@ -1,4 +1,4 @@
-// Nexo Harness — centralized motion presets
+// Nexo Unity — centralized motion presets
 // All durations in ms. All easings match the Nexo Obsidian design language.
 
 export const ease = {

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { NativeTitleBar } from "@/components/layout/NativeTitleBar";
@@ -19,7 +18,8 @@ import { ExtensionsPage } from "@/pages/ExtensionsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
-import { BootSequence } from "@/components/boot/BootSequence";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { UpdateBanner } from "@/components/layout/UpdateBanner";
 import { useAppStore, getActiveModule } from "@/stores/app";
 import type { NavSection } from "@/types";
 
@@ -31,31 +31,31 @@ const qc = new QueryClient({
 
 export default function App() {
   return (
-    <QueryClientProvider client={qc}>
-      <AppShell />
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={qc}>
+        <AppShell />
+      </QueryClientProvider>
+    </ErrorBoundary>
   );
 }
 
+// The opening animation runs in its own transparent "splash" window (see SplashApp);
+// this window is shown only after it finishes.
 function AppShell() {
-  const { onboardingCompleted, activeSection, contextPanelOpen } = useAppStore();
-  const [bootDone, setBootDone] = useState(false);
+  const { onboardingCompleted } = useAppStore();
+  if (!onboardingCompleted) return <OnboardingWizard />;
+  return <MainShell />;
+}
+
+function MainShell() {
+  const { activeSection, contextPanelOpen } = useAppStore();
   const activeModule = getActiveModule(activeSection);
   const showPanel = contextPanelOpen && activeModule !== "home";
 
-  if (!onboardingCompleted) {
-    return <OnboardingWizard />;
-  }
-
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-black">
-      {!bootDone && (
-        <div className="absolute inset-0 z-50">
-          <BootSequence onDone={() => setBootDone(true)} />
-        </div>
-      )}
-
       <NativeTitleBar />
+      <UpdateBanner />
 
       <div className="flex flex-1 overflow-hidden min-h-0">
         <ModuleDock />

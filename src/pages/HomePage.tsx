@@ -8,6 +8,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/stores/app";
 import { ipc } from "@/lib/ipc";
+import { BrandWordmark } from "@/components/ui/brand-wordmark";
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -35,7 +36,7 @@ function PageHeader() {
       className="flex-shrink-0 flex items-center justify-between px-5"
       style={{ height: 40, borderBottom: "1px solid rgba(255,255,255,0.04)" }}
     >
-      <span className="label-industrial">NEXO HARNESS</span>
+      <span className="label-industrial">NEXO UNITY</span>
       <div className="flex items-center gap-2">
         <div className="status-dot status-dot-connected" />
         <span className="font-mono text-2xs text-muted">{greeting()}</span>
@@ -93,19 +94,7 @@ function NexoIdentity() {
       />
 
       <div className="flex flex-col items-center gap-1.5">
-        <h1
-          className="font-display font-bold select-none"
-          style={{
-            fontSize: 28,
-            letterSpacing: "0.12em",
-            background: "linear-gradient(165deg, #FFFFFF 0%, #E8E8E8 25%, #C7C7C7 55%, #808080 100%)",
-            WebkitBackgroundClip: "text",
-            WebkitTextFillColor: "transparent",
-            backgroundClip: "text",
-          }}
-        >
-          NEXO HARNESS
-        </h1>
+        <BrandWordmark width={260} variant="gradient" className="select-none" />
         <div className="flex items-center gap-3">
           <div className="h-px flex-1" style={{ background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.1))" }} />
           <span className="label-industrial">UNIVERSAL AI ORCHESTRATION</span>
@@ -310,8 +299,6 @@ function BottomStatusBar() {
     >
       <div className="flex items-center gap-4">
         <span className="font-mono text-2xs text-muted">{connected} provider{connected !== 1 ? "s" : ""} detected</span>
-        <div className="w-px h-3" style={{ background: "rgba(255,255,255,0.08)" }} />
-        <span className="label-industrial">PHASE 01 — FOUNDATION</span>
       </div>
       <span className="label-industrial">ONE INTERFACE. EVERY INTELLIGENCE.</span>
     </div>

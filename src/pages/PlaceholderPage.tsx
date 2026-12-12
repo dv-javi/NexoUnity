@@ -110,7 +110,7 @@ export function PlaceholderPage({ section }: { section: NavSection }) {
 
           <div className="flex items-center gap-2 w-full">
             <div className="flex-1 h-px" style={{ background: "rgba(255,255,255,0.06)" }} />
-            <span className="label-industrial">NEXO HARNESS</span>
+            <span className="label-industrial">NEXO UNITY</span>
             <div className="flex-1 h-px" style={{ background: "rgba(255,255,255,0.06)" }} />
           </div>
         </div>

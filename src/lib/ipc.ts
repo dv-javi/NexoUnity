@@ -4,6 +4,7 @@ import type {
   ProviderStatus,
   SystemInfo,
   ToolStatus,
+  UpdateInfo,
 } from "@/types";
 
 export interface ModelInfo {
@@ -18,6 +19,41 @@ export interface ProviderAuthStatus {
   authenticated: boolean;
   method: string;
   detail: string | null;
+}
+
+// Runtime normalization — handles both camelCase (current Rust output) and
+// snake_case (legacy/safety) so a serialization regression never causes a crash.
+function normalizeProvider(raw: unknown): DetectedProvider {
+  const p = raw as Record<string, unknown>;
+  return {
+    id:           typeof p.id   === "string" ? p.id   : String(p.id   ?? ""),
+    name:         typeof p.name === "string" ? p.name : String(p.name ?? ""),
+    providerType: typeof p.providerType === "string" ? p.providerType
+                : typeof p.provider_type === "string" ? p.provider_type
+                : "unknown",
+    detected:     Boolean(p.detected),
+    version:      typeof p.version === "string" ? p.version : undefined,
+    path:         typeof p.path    === "string" ? p.path    : undefined,
+    configPath:   typeof p.configPath === "string" ? p.configPath
+                : typeof p.config_path === "string" ? p.config_path
+                : undefined,
+    authMethod:   typeof p.authMethod  === "string" ? p.authMethod
+                : typeof p.auth_method === "string" ? p.auth_method
+                : "none",
+    notes:        typeof p.notes === "string" ? p.notes : undefined,
+  };
+}
+
+function normalizeProviderStatus(raw: unknown): ProviderStatus {
+  const p = raw as Record<string, unknown>;
+  return {
+    id:        typeof p.id        === "string"  ? p.id        : String(p.id ?? ""),
+    reachable: Boolean(p.reachable),
+    latencyMs: typeof p.latencyMs  === "number" ? p.latencyMs
+             : typeof p.latency_ms === "number" ? p.latency_ms
+             : undefined,
+    error:     typeof p.error === "string" ? p.error : undefined,
+  };
 }
 
 // Typed wrappers around Tauri IPC commands
@@ -39,9 +75,10 @@ export const ipc = {
   },
 
   providers: {
-    detect: () => invoke<DetectedProvider[]>("detect_providers"),
+    detect: () =>
+      invoke<unknown[]>("detect_providers").then((arr) => arr.map(normalizeProvider)),
     getStatus: (providerId: string) =>
-      invoke<ProviderStatus>("get_provider_status", { providerId }),
+      invoke<unknown>("get_provider_status", { providerId }).then(normalizeProviderStatus),
     listModels: (providerId: string, endpoint?: string) =>
       invoke<ModelInfo[]>("list_provider_models", { providerId, endpoint }),
     checkAuth: (providerId: string) =>
@@ -74,6 +111,17 @@ export const ipc = {
 
   mcp: {
     listServers: () => invoke<McpServer[]>("list_mcp_servers"),
+  },
+
+  window: {
+    finishSplash: () => invoke<void>("finish_splash"),
+    replaySplash: () => invoke<void>("replay_splash"),
+  },
+
+  updater: {
+    check: () => invoke<UpdateInfo | null>("check_update"),
+    /** Downloads, verifies and installs, then relaunches the app (never resolves on success). */
+    install: () => invoke<void>("install_update"),
   },
 };
 

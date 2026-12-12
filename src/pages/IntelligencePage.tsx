@@ -43,7 +43,7 @@ const MODES: { id: RoutingMode; label: string; icon: React.ReactNode; desc: stri
 ];
 
 async function getRoutingMode(): Promise<RoutingMode> {
-  const db = await Database.load("sqlite:nexo_harness.db");
+  const db = await Database.load("sqlite:nexo_unity.db");
   const rows = await db.select<{ value: string }[]>(
     "SELECT value FROM settings WHERE key = 'routing_mode'",
   );
@@ -51,7 +51,7 @@ async function getRoutingMode(): Promise<RoutingMode> {
 }
 
 async function setRoutingMode(mode: RoutingMode): Promise<void> {
-  const db = await Database.load("sqlite:nexo_harness.db");
+  const db = await Database.load("sqlite:nexo_unity.db");
   await db.execute(
     "UPDATE settings SET value = ?, updated_at = datetime('now') WHERE key = 'routing_mode'",
     [mode],
@@ -93,7 +93,6 @@ export function IntelligencePage() {
           <span className="text-sm font-medium text-platinum">Model Routing</span>
           <span className="module-id">MODULE 07</span>
         </div>
-        <span className="label-industrial">PHASE 05</span>
       </div>
 
       <ScrollArea className="flex-1">
@@ -181,7 +180,7 @@ export function IntelligencePage() {
                       className="font-mono text-2xs px-1.5 py-px rounded"
                       style={{ background: "rgba(255,255,255,0.04)", color: "#6B6B6B" }}
                     >
-                      {p.providerType.toUpperCase()}
+                      {(p.providerType ?? "unknown").toUpperCase()}
                     </span>
                   </div>
                 ))}
@@ -195,7 +194,6 @@ export function IntelligencePage() {
             style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.04)" }}
           >
             <p className="text-xs text-muted leading-relaxed">
-              <span className="text-chrome font-medium">Phase 05 —</span>{" "}
               Full intelligent routing with cost tracking, capability scoring, and
               per-workspace provider bindings is in active development.
             </p>

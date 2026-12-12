@@ -1,4 +1,4 @@
-// Core domain types for Nexo Harness
+// Core domain types for Nexo Unity
 
 export type ProviderType = "cli" | "api" | "local" | "gateway";
 export type AuthMethod =
@@ -208,3 +208,9 @@ export const SECTION_TO_MODULE: Record<NavSection, Module> = {
   analytics:    "system",
   settings:     "system",
 };
+
+/** A newer signed release published on GitHub (returned by ipc.updater.check). */
+export interface UpdateInfo {
+  version: string;
+  notes: string | null;
+}

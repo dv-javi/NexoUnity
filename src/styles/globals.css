@@ -1,8 +1,14 @@
 /* ── Font imports — locally bundled, no network requests ── */
+/* Display: Chakra Petch — angular, industrial, fractured geometry (OFL licensed) */
+@import "@fontsource/chakra-petch/400.css";
+@import "@fontsource/chakra-petch/600.css";
+@import "@fontsource/chakra-petch/700.css";
+/* Interface: Space Grotesk — clean technical sans */
 @import "@fontsource/space-grotesk/400.css";
 @import "@fontsource/space-grotesk/500.css";
 @import "@fontsource/space-grotesk/600.css";
 @import "@fontsource/space-grotesk/700.css";
+/* Code: IBM Plex Mono — programming typeface */
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "@fontsource/ibm-plex-mono/500.css";
 
@@ -78,6 +84,9 @@
     background: #000000;
   }
 
+  /* Splash window: no backdrop, the animation floats on the desktop */
+  html.splash, html.splash body, html.splash #root { background: transparent; }
+
   body {
     color: var(--platinum);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
@@ -114,6 +123,32 @@
 }
 
 @layer utilities {
+  /* ── Display typography: Chakra Petch — angular, industrial ── */
+  .font-display {
+    font-family: "Chakra Petch", "Space Grotesk", system-ui, sans-serif;
+  }
+  .text-display {
+    font-family: "Chakra Petch", "Space Grotesk", system-ui, sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  /* Section headings — Chakra Petch medium weight */
+  .text-section-title {
+    font-family: "Chakra Petch", "Space Grotesk", system-ui, sans-serif;
+    font-weight: 600;
+    font-size: 11px;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+  }
+  /* Brand identity label — Chakra Petch all-caps tight */
+  .text-brand {
+    font-family: "Chakra Petch", "Space Grotesk", system-ui, sans-serif;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
   /* ── Metallic gradient text ── */
   .text-metallic {
     background: linear-gradient(165deg, #FFFFFF 0%, #E8E8E8 25%, #C7C7C7 50%, #909090 75%, #606060 100%);
@@ -267,6 +302,15 @@
 @keyframes blink {
   0%, 100% { opacity: 1; }
   50%       { opacity: 0; }
+}
+
+@keyframes nexo-fallback-fade {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes void-hud-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
 }
 
 /* ─── Reduced motion ─── */

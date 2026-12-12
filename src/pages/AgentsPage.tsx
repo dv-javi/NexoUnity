@@ -21,7 +21,7 @@ interface AgentDef {
 // ── DB ─────────────────────────────────────────────────────────────────────────
 
 async function listAgents(): Promise<AgentDef[]> {
-  const db = await Database.load("sqlite:nexo_harness.db");
+  const db = await Database.load("sqlite:nexo_unity.db");
   // Agents stored in memory_entries with scope='agent'
   const rows = await db.select<{ id: string; key: string; value: string; created_at: string }[]>(
     "SELECT id, key, value, created_at FROM memory_entries WHERE scope = 'agent' ORDER BY created_at DESC",
@@ -37,7 +37,7 @@ async function listAgents(): Promise<AgentDef[]> {
 }
 
 async function createAgent(a: Omit<AgentDef, "id" | "created_at">): Promise<void> {
-  const db = await Database.load("sqlite:nexo_harness.db");
+  const db = await Database.load("sqlite:nexo_unity.db");
   await db.execute(
     "INSERT INTO memory_entries (id, scope, key, value, type) VALUES (?, 'agent', ?, ?, 'agent')",
     [crypto.randomUUID(), a.name, JSON.stringify(a)],
@@ -45,7 +45,7 @@ async function createAgent(a: Omit<AgentDef, "id" | "created_at">): Promise<void
 }
 
 async function deleteAgent(id: string): Promise<void> {
-  const db = await Database.load("sqlite:nexo_harness.db");
+  const db = await Database.load("sqlite:nexo_unity.db");
   await db.execute("DELETE FROM memory_entries WHERE id = ? AND scope = 'agent'", [id]);
 }
 

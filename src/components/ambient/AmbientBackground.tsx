@@ -1,5 +1,4 @@
 import { useEffect, useRef } from "react";
-import { motion } from "motion/react";
 
 const prefersReduced = () =>
   typeof window !== "undefined" &&
@@ -29,7 +28,6 @@ export function AmbientBackground() {
     resize();
     window.addEventListener("resize", resize);
 
-    // Fewer, subtler stars — pure black base means they read clearly
     const stars: Star[] = Array.from({ length: 80 }, () => ({
       x: Math.random(),
       y: Math.random(),
@@ -43,14 +41,10 @@ export function AmbientBackground() {
     let animId = 0;
 
     const draw = () => {
-      if (hiddenRef.current) {
-        animId = requestAnimationFrame(draw);
-        return;
-      }
+      if (hiddenRef.current) { animId = requestAnimationFrame(draw); return; }
       frame++;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // Stars
       for (const s of stars) {
         const t = Math.sin(frame * s.speed + s.phase) * 0.3 + 0.7;
         ctx.beginPath();
@@ -59,11 +53,10 @@ export function AmbientBackground() {
         ctx.fill();
       }
 
-      // Cursor glow — concentrated, very subtle
       const { x, y } = cursorRef.current;
       if (x >= 0) {
         const g = ctx.createRadialGradient(x, y, 0, x, y, 220);
-        g.addColorStop(0, "rgba(255,255,255,0.018)");
+        g.addColorStop(0, "rgba(255,255,255,0.016)");
         g.addColorStop(1, "rgba(0,0,0,0)");
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -92,15 +85,26 @@ export function AmbientBackground() {
       {/* Pure black base */}
       <div className="absolute inset-0 bg-black" />
 
-      {/* Center radial glow — concentrated around branding area */}
+      {/* Fine grid overlay */}
       <div
-        className="absolute left-1/2 -translate-x-1/2 pointer-events-none"
+        className="absolute inset-0"
+        style={{
+          backgroundImage:
+            "linear-gradient(rgba(255,255,255,0.022) 1px, transparent 1px), " +
+            "linear-gradient(90deg, rgba(255,255,255,0.022) 1px, transparent 1px)",
+          backgroundSize: "60px 60px",
+        }}
+      />
+
+      {/* Center radial glow */}
+      <div
+        className="absolute left-1/2 pointer-events-none"
         style={{
           top: "30%",
           width: 500,
           height: 400,
           background:
-            "radial-gradient(ellipse at 50% 40%, rgba(255,255,255,0.028) 0%, rgba(255,255,255,0.008) 40%, transparent 70%)",
+            "radial-gradient(ellipse at 50% 40%, rgba(255,255,255,0.024) 0%, rgba(255,255,255,0.006) 40%, transparent 70%)",
           transform: "translateX(-50%)",
         }}
       />
@@ -108,67 +112,80 @@ export function AmbientBackground() {
       {/* Star canvas */}
       <canvas ref={canvasRef} className="absolute inset-0" />
 
-      {/* Orbital ring — subtle, correct size */}
-      <motion.svg
-        className="absolute inset-0 w-full h-full"
-        viewBox="0 0 1280 800"
-        preserveAspectRatio="xMidYMid slice"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 3, ease: "easeOut" }}
+      {/* Technical HUD — circular diagram, bottom-right corner (partially clipped) */}
+      <svg
+        className="absolute pointer-events-none"
+        style={{ bottom: "-100px", right: "-100px" }}
+        width="520"
+        height="520"
+        viewBox="0 0 520 520"
       >
-        <ellipse
-          cx="640" cy="380" rx="360" ry="220"
-          fill="none" stroke="white" strokeWidth="0.4"
-          transform="rotate(-15, 640, 380)"
-          opacity="0.045"
-        />
-        <ellipse
-          cx="640" cy="380" rx="490" ry="295"
-          fill="none" stroke="white" strokeWidth="0.25"
-          transform="rotate(-15, 640, 380)"
-          opacity="0.028"
-        />
-        {/* Orbital node */}
-        <circle cx="1095" cy="358" r="1.5" fill="white" opacity="0.12" />
-      </motion.svg>
+        {/* Outer static ring */}
+        <circle cx="260" cy="260" r="230" fill="none" stroke="white" strokeWidth="0.4" opacity="0.05" />
+        {/* Tick marks every 10° */}
+        {Array.from({ length: 36 }, (_, i) => {
+          const angle = (i * 10 * Math.PI) / 180;
+          const isMajor = i % 3 === 0;
+          const r1 = isMajor ? 219 : 224;
+          return (
+            <line
+              key={i}
+              x1={260 + r1 * Math.cos(angle)} y1={260 + r1 * Math.sin(angle)}
+              x2={260 + 230 * Math.cos(angle)} y2={260 + 230 * Math.sin(angle)}
+              stroke="white" strokeWidth="0.4" opacity={isMajor ? "0.065" : "0.035"}
+            />
+          );
+        })}
 
-      {/* Angular geometry — bottom-left, very subtle */}
-      <motion.svg
+        {/* Slowly rotating ring group */}
+        <g style={{ transformOrigin: "260px 260px", animation: "void-hud-spin 240s linear infinite" }}>
+          <circle cx="260" cy="260" r="185" fill="none" stroke="white" strokeWidth="0.35" opacity="0.06" />
+          <circle cx="260" cy="260" r="140" fill="none" stroke="white" strokeWidth="0.3" opacity="0.055" />
+          {/* Radial dividers */}
+          {Array.from({ length: 12 }, (_, i) => {
+            const angle = (i * 30 * Math.PI) / 180;
+            const cos = Math.cos(angle), sin = Math.sin(angle);
+            return (
+              <line
+                key={i}
+                x1={260 + 140 * cos} y1={260 + 140 * sin}
+                x2={260 + 185 * cos} y2={260 + 185 * sin}
+                stroke="white" strokeWidth="0.3" opacity="0.05"
+              />
+            );
+          })}
+          {/* Top cardinal bracket */}
+          <path d="M 247,77 L 260,77 L 260,90" fill="none" stroke="white" strokeWidth="0.6" opacity="0.09" />
+          <path d="M 273,77 L 260,77"           fill="none" stroke="white" strokeWidth="0.6" opacity="0.07" />
+        </g>
+
+        {/* Inner static rings */}
+        <circle cx="260" cy="260" r="100" fill="none" stroke="white" strokeWidth="0.3" opacity="0.05" />
+        <circle cx="260" cy="260" r="62"  fill="none" stroke="white" strokeWidth="0.25" opacity="0.04" />
+        <circle cx="260" cy="260" r="30"  fill="none" stroke="white" strokeWidth="0.3" opacity="0.05" />
+
+        {/* Center cross + dot */}
+        <line x1="248" y1="260" x2="272" y2="260" stroke="white" strokeWidth="0.4" opacity="0.07" />
+        <line x1="260" y1="248" x2="260" y2="272" stroke="white" strokeWidth="0.4" opacity="0.07" />
+        <circle cx="260" cy="260" r="1.5" fill="white" opacity="0.1" />
+      </svg>
+
+      {/* Angular geometry — bottom-left corner */}
+      <svg
         className="absolute bottom-0 left-0"
-        width="280" height="280"
-        viewBox="0 0 280 280"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 4, ease: "easeOut" }}
+        width="240" height="240"
+        viewBox="0 0 240 240"
       >
         <polygon
-          points="0,280 170,280 0,60"
-          fill="none" stroke="white" strokeWidth="0.4" opacity="0.05"
+          points="0,240 150,240 0,50"
+          fill="none" stroke="white" strokeWidth="0.4" opacity="0.04"
         />
         <polygon
-          points="0,280 220,280 0,110"
-          fill="none" stroke="white" strokeWidth="0.25" opacity="0.032"
+          points="0,240 190,240 0,100"
+          fill="none" stroke="white" strokeWidth="0.25" opacity="0.025"
         />
-        <line x1="0" y1="230" x2="120" y2="230" stroke="white" strokeWidth="0.3" opacity="0.04" />
-        <line x1="0" y1="180" x2="80"  y2="180" stroke="white" strokeWidth="0.3" opacity="0.028" />
-      </motion.svg>
-
-      {/* Angular geometry — top-right */}
-      <motion.svg
-        className="absolute top-0 right-0"
-        width="200" height="200"
-        viewBox="0 0 200 200"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 4, delay: 0.4, ease: "easeOut" }}
-      >
-        <polygon
-          points="200,0 50,0 200,160"
-          fill="none" stroke="white" strokeWidth="0.35" opacity="0.04"
-        />
-        <line x1="90" y1="0" x2="200" y2="110" stroke="white" strokeWidth="0.25" opacity="0.025" />
-      </motion.svg>
+        <line x1="0" y1="195" x2="100" y2="195" stroke="white" strokeWidth="0.3" opacity="0.032" />
+      </svg>
     </div>
   );
 }

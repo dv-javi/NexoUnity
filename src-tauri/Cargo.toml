@@ -1,17 +1,17 @@
 [package]
-name = "nexo-harness"
-version = "0.1.0"
-description = "Nexo Harness — Universal AI Agent Orchestration Platform"
+name = "nexo-unity"
+version = "0.1.1"
+description = "Nexo Unity — Universal AI Agent Orchestration Platform"
 authors = ["Nexo Environment"]
 edition = "2021"
 rust-version = "1.80"
 
 [lib]
-name = "nexo_harness_lib"
+name = "nexo_unity_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [[bin]]
-name = "nexo-harness"
+name = "nexo-unity"
 path = "src/main.rs"
 
 [build-dependencies]
@@ -25,6 +25,7 @@ tauri-plugin-notification = "2"
 tauri-plugin-os = "2"
 tauri-plugin-process = "2"
 tauri-plugin-shell = "2"
+tauri-plugin-updater = "2"
 tauri-plugin-sql = { version = "2", features = ["sqlite"] }
 
 serde = { version = "1", features = ["derive"] }

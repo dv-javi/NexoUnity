@@ -66,10 +66,10 @@ export function NativeTitleBar() {
           </span>
           <div className="w-px h-2.5" style={{ background: "rgba(255,255,255,0.12)" }} />
           <span
-            className="font-mono text-2xs leading-none"
-            style={{ letterSpacing: "0.1em", color: "rgba(199,199,199,0.3)" }}
+            className="font-display text-2xs font-semibold leading-none"
+            style={{ letterSpacing: "0.14em", color: "rgba(199,199,199,0.25)" }}
           >
-            HRN
+            UNITY
           </span>
         </div>
       </div>

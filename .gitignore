@@ -28,3 +28,10 @@ npm-debug.log*
 
 # Test coverage
 coverage/
+
+# Updater signing key — never commit (back it up; losing it breaks auto-updates)
+.secrets/
+
+# Local build artifacts and per-user Claude settings
+releases/
+.claude/settings.local.json

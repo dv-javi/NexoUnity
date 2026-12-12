@@ -14,12 +14,12 @@ interface BootState {
 export const useBootStore = create<BootState>()(
   persist(
     (set) => ({
-      mode: "cinematic",
+      mode: "cinematic", // default: full opening animation on cold launch
       density: "medium",
       setMode: (mode) => set({ mode }),
       setDensity: (density) => set({ density }),
     }),
-    { name: "nexo-boot-prefs" }
+    { name: "nexo-boot-prefs-v2" }
   )
 );
 

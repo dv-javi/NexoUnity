@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { useBootStore, type BootMode, type BootDensity } from "@/stores/bootStore";
+import { BrandWordmark } from "@/components/ui/brand-wordmark";
 import { cn } from "@/lib/utils";
+import { ipc } from "@/lib/ipc";
 
 const SETTINGS_SECTIONS = [
   { id: "general",     label: "General" },
@@ -57,6 +60,12 @@ export function SettingsPage() {
 
 function StartupSection() {
   const { mode, density, setMode, setDensity } = useBootStore();
+  const [replaying, setReplaying] = useState(false);
+
+  function handleReplay() {
+    setReplaying(true);
+    ipc.window.replaySplash().finally(() => setReplaying(false));
+  }
 
   return (
     <section className="space-y-4">
@@ -68,7 +77,7 @@ function StartupSection() {
         {/* Boot mode */}
         <div className="space-y-2">
           <p className="text-xs font-medium text-silver">Boot Animation</p>
-          <p className="text-2xs text-muted">Controls the cinematic startup sequence shown when launching Nexo Harness.</p>
+          <p className="text-2xs text-muted">Controls the cinematic startup sequence shown when launching Nexo Unity.</p>
           <div className="flex gap-2 mt-2">
             {(["cinematic", "fast", "instant"] as BootMode[]).map((m) => (
               <button
@@ -89,10 +98,30 @@ function StartupSection() {
 
         <Separator />
 
-        {/* ASCII density */}
+        {/* Replay opening */}
         <div className="space-y-2">
-          <p className="text-xs font-medium text-silver">ASCII Density</p>
-          <p className="text-2xs text-muted">Character resolution of the boot animation. Higher density requires more GPU.</p>
+          <p className="text-xs font-medium text-silver">Replay Opening</p>
+          <p className="text-2xs text-muted">Watch the opening animation again. The page will reload.</p>
+          <button
+            onClick={handleReplay}
+            disabled={mode === "instant" || replaying}
+            className={cn(
+              "mt-1.5 h-7 px-3 rounded text-xs transition-all",
+              mode === "instant"
+                ? "opacity-40 cursor-not-allowed bg-white/[0.03] text-muted border border-white/[0.06]"
+                : "bg-white/[0.06] text-silver border border-white/[0.1] hover:bg-white/[0.1]"
+            )}
+          >
+            Replay
+          </button>
+        </div>
+
+        <Separator />
+
+        {/* Particle density */}
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-silver">Particle Density</p>
+          <p className="text-2xs text-muted">Fragment count in the opening animation. Higher density is heavier on first frame.</p>
           <div className="flex gap-2 mt-2">
             {(["low", "medium", "high"] as BootDensity[]).map((d) => (
               <button
@@ -118,7 +147,7 @@ function StartupSection() {
 function AboutSection() {
   return (
     <section className="space-y-4">
-      <h2 className="text-xs font-semibold text-muted uppercase tracking-wider">About Nexo Harness</h2>
+      <h2 className="text-xs font-semibold text-muted uppercase tracking-wider">About Nexo Unity</h2>
       <div
         className="rounded-xl p-5 space-y-4"
         style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.055)" }}
@@ -132,12 +161,11 @@ function AboutSection() {
             className="rounded-lg flex-shrink-0 opacity-80"
             draggable={false}
           />
-          <div className="space-y-1">
-            <h3 className="text-md font-semibold text-platinum">Nexo Harness</h3>
+          <div className="space-y-2">
+            <BrandWordmark width={160} variant="gradient" />
             <p className="text-xs text-muted">Universal AI Agent Orchestration Platform</p>
             <div className="flex items-center gap-2 mt-1.5">
               <Badge variant="outline">v0.1.0</Badge>
-              <Badge variant="outline">Phase 01</Badge>
               <Badge variant="outline">arm64</Badge>
             </div>
           </div>

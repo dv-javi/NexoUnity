@@ -1,9 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2/capability",
   "identifier": "default",
-  "description": "Nexo Harness default capabilities",
-  "platforms": ["macOS"],
-  "windows": ["main"],
+  "description": "Nexo Unity default capabilities",
+  "platforms": [
+    "macOS"
+  ],
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",

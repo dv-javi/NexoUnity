@@ -224,7 +224,7 @@ export function AccountsPage() {
         <div className="mx-5 mb-5 px-4 py-3 rounded" style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.04)" }}>
           <p className="text-2xs text-muted leading-relaxed">
             <span className="text-chrome font-medium">Credential security —</span>{" "}
-            API keys are stored exclusively in macOS Keychain. Nexo Harness never writes
+            API keys are stored exclusively in macOS Keychain. Nexo Unity never writes
             secrets to disk. OAuth tokens for CLI tools are managed by their respective tools.
           </p>
         </div>

@@ -2,6 +2,29 @@
 
 **Universal AI Agent Orchestration Platform** — a native macOS desktop application for running, managing, and routing tasks across multiple AI coding agents and API providers from a single interface.
 
+## Instalar (usuarios)
+
+1. Descarga el `.dmg` de la [última release](https://github.com/dv-javi/NexoUnity/releases/latest):
+   `aarch64` para Mac con Apple Silicon (M1–M4), `x64` para Mac Intel.
+2. Arrastra **Nexo Unity** a Aplicaciones.
+3. La primera vez: clic derecho sobre la app → **Abrir** → **Abrir**
+   (la app aún no está notarizada por Apple; macOS lo pide solo una vez).
+
+Cada usuario de macOS tiene sus propios datos (base de datos en su carpeta de soporte de la app)
+y sus propias credenciales (Llavero). Las actualizaciones llegan solas: la app avisa al arrancar
+y con un clic descarga, verifica la firma e instala la nueva versión.
+
+## Publicar una versión (mantenedor)
+
+1. Sube la versión en `src-tauri/tauri.conf.json` y `package.json` (p. ej. `0.1.2`).
+2. Haz commit y crea el tag: `git tag v0.1.2 && git push origin main v0.1.2`.
+3. GitHub Actions (`.github/workflows/release.yml`) compila Apple Silicon e Intel, firma las
+   actualizaciones y publica la release con `latest.json`, que es lo que lee el actualizador.
+
+Requiere los secretos del repo `TAURI_SIGNING_PRIVATE_KEY` (contenido de `.secrets/nexo-updater.key`)
+y `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (vacío). Guarda una copia de esa clave: sin ella no se
+pueden firmar actualizaciones y los usuarios dejarían de recibirlas.
+
 ## Tech Stack
 
 | Layer | Technology |

@@ -68,11 +68,15 @@ function DockButton({
       onClick={onClick}
       title={label}
       className={cn(
-        "w-9 h-9 rounded flex items-center justify-center transition-colors duration-100",
+        "w-10 h-10 flex items-center justify-center transition-colors duration-100",
         active
-          ? "bg-white/[0.08] text-white"
-          : "text-white/25 hover:text-white/50 hover:bg-white/[0.04]"
+          ? "text-[#0a0a0a]"
+          : "text-white/[0.22] hover:text-white/50 hover:bg-white/[0.05]"
       )}
+      style={{
+        clipPath: "polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%)",
+        background: active ? "rgba(237,237,237,0.92)" : undefined,
+      }}
     >
       {children}
     </button>

@@ -60,7 +60,7 @@ export default {
       },
 
       fontFamily: {
-        display: ['"Space Grotesk"', '"SF Pro Display"', "system-ui", "sans-serif"],
+        display: ['"Chakra Petch"', '"Space Grotesk"', '"SF Pro Display"', "system-ui", "sans-serif"],
         sans:    ["-apple-system", "BlinkMacSystemFont", '"SF Pro Text"', "system-ui", "sans-serif"],
         mono:    ['"IBM Plex Mono"', '"SF Mono"', '"JetBrains Mono"', "Menlo", "monospace"],
       },

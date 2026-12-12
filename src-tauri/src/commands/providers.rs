@@ -2,6 +2,7 @@ use serde::Serialize;
 use std::process::Command;
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DetectedProvider {
     pub id: String,
     pub name: String,
@@ -15,6 +16,7 @@ pub struct DetectedProvider {
 }
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProviderStatus {
     pub id: String,
     pub reachable: bool,

@@ -19,7 +19,7 @@ interface MemoryEntry {
 }
 
 async function searchMemory(q: string): Promise<MemoryEntry[]> {
-  const db = await Database.load("sqlite:nexo_harness.db");
+  const db = await Database.load("sqlite:nexo_unity.db");
   if (!q.trim()) {
     return db.select<MemoryEntry[]>(
       "SELECT * FROM memory_entries ORDER BY updated_at DESC LIMIT 50",
@@ -36,7 +36,7 @@ async function searchMemory(q: string): Promise<MemoryEntry[]> {
 }
 
 async function fetchScopes(): Promise<{ scope: string; count: number }[]> {
-  const db = await Database.load("sqlite:nexo_harness.db");
+  const db = await Database.load("sqlite:nexo_unity.db");
   return db.select<{ scope: string; count: number }[]>(
     "SELECT scope, COUNT(*) as count FROM memory_entries GROUP BY scope ORDER BY count DESC",
   );

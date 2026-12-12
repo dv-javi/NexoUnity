@@ -21,7 +21,7 @@ interface DailyStat {
 }
 
 async function fetchUsageSummary(): Promise<UsageSummary[]> {
-  const db = await Database.load("sqlite:nexo_harness.db");
+  const db = await Database.load("sqlite:nexo_unity.db");
   return db.select<UsageSummary[]>(`
     SELECT
       provider_id,
@@ -36,7 +36,7 @@ async function fetchUsageSummary(): Promise<UsageSummary[]> {
 }
 
 async function fetchDailyStats(): Promise<DailyStat[]> {
-  const db = await Database.load("sqlite:nexo_harness.db");
+  const db = await Database.load("sqlite:nexo_unity.db");
   return db.select<DailyStat[]>(`
     SELECT
       DATE(recorded_at) AS day,
@@ -54,7 +54,7 @@ async function fetchTotals(): Promise<{
   tokens: number;
   cost: number;
 }> {
-  const db = await Database.load("sqlite:nexo_harness.db");
+  const db = await Database.load("sqlite:nexo_unity.db");
   const rows = await db.select<{ sessions: number; tokens: number; cost: number }[]>(`
     SELECT
       COUNT(DISTINCT s.id) AS sessions,
@@ -100,7 +100,6 @@ export function AnalyticsPage() {
           <span className="text-sm font-medium text-platinum">Analytics</span>
           <span className="module-id">MODULE 10</span>
         </div>
-        <span className="label-industrial">PHASE 06</span>
       </div>
 
       <ScrollArea className="flex-1">
