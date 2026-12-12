@@ -1,6 +1,5 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { useQueryClient } from "@tanstack/react-query";
-import { ipc } from "@/lib/ipc";
+import { useSignOut } from "@/components/auth/useSignOut";
 import { useAuthStore } from "@/stores/auth";
 import { useCallback } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -108,16 +107,9 @@ function SystemStatus() {
 }
 
 function UserAvatar() {
-  const qc = useQueryClient();
-  const { user, guest, setUser, setGuest } = useAuthStore();
+  const { user, guest } = useAuthStore();
+  const signOut = useSignOut();
   const label = user?.name ?? user?.email ?? (guest ? "Invitado" : "");
-  const signOut = async () => {
-    if (user) await ipc.auth.signOut();
-    setUser(null);
-    setGuest(false);
-    qc.removeQueries({ queryKey: ["auth"] });
-    qc.removeQueries({ queryKey: ["account"] });
-  };
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
