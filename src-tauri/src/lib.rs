@@ -100,6 +100,7 @@ pub fn run() {
             commands::auth::auth_resend_code,
             commands::auth::auth_oauth,
             commands::auth::auth_sign_out,
+            commands::auth::auth_avatar,
             commands::window::finish_splash,
             commands::window::replay_splash,
             commands::updater::check_update,

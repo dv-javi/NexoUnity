@@ -260,7 +260,7 @@ function Chats({ sessions }: { sessions: DbSession[] }) {
         </p>
         <div className="flex-1 min-h-0 overflow-y-auto mt-1.5 pr-1">
           {hasTools && <p className="text-2xs text-silver mb-1.5">{tools}</p>}
-          <p className="text-xs text-chrome leading-relaxed whitespace-pre-wrap">
+          <p className="text-xs text-chrome leading-relaxed whitespace-pre-wrap select-text">
             {(hasTools ? rest.join("\n") : s.summary) || (busy ? "" : "Sin resumen todavía.")}
           </p>
         </div>

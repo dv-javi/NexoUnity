@@ -1,3 +1,4 @@
+import { Avatar } from "@/components/auth/Avatar";
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getVersion } from "@tauri-apps/api/app";
@@ -228,6 +229,7 @@ function AccountSection() {
 
   return (
     <Section id="account" title="Cuenta">
+      {user && <Avatar user={user} className="w-12 h-12 text-[28px] mb-3" />}
       <Row
         title={user ? (user.name ?? user.email ?? "Tu cuenta") : guest ? "Invitado" : "Sin sesión"}
         hint={user ? (user.name ? user.email ?? undefined : undefined) : guest ? "Tus datos se guardan solo en este Mac." : undefined}

@@ -87,6 +87,14 @@
   /* Splash window: no backdrop, the animation floats on the desktop */
   html.splash, html.splash body, html.splash #root { background: transparent; }
 
+  /* A native app: text is not selectable or draggable like a web page, except where
+     copying makes sense (fields, the terminal, agent output marked .select-text). */
+  body { -webkit-user-select: none; user-select: none; cursor: default; }
+  input, textarea, [contenteditable="true"], .xterm, .select-text, .select-text * {
+    -webkit-user-select: text; user-select: text;
+  }
+  img, a { -webkit-user-drag: none; }
+
   body {
     color: var(--platinum);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;

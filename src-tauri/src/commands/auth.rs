@@ -193,6 +193,26 @@ fn get_pending() -> Option<Pending> {
 
 // ── Commands ───────────────────────────────────────────────────────────────
 
+/// The profile picture as a `data:` URL. The web view does not load it from Clerk directly,
+/// so it is fetched here; only Clerk's image host is accepted.
+#[tauri::command]
+pub async fn auth_avatar(url: String) -> Option<String> {
+    use base64::Engine;
+    if !url.starts_with("https://img.clerk.com/") {
+        return None;
+    }
+    let res = reqwest::get(&url).await.ok()?.error_for_status().ok()?;
+    let mime = res.headers().get("content-type")?.to_str().ok()?.to_string();
+    if !mime.starts_with("image/") {
+        return None;
+    }
+    let bytes = res.bytes().await.ok()?;
+    if bytes.len() > 2_000_000 {
+        return None;
+    }
+    Some(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+}
+
 #[tauri::command]
 pub async fn auth_restore() -> AuthStep {
     if client_token().is_none() {

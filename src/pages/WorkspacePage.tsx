@@ -335,7 +335,7 @@ function ChatBubble({ message: m }: { message: ChatMessage }) {
   return (
     <div className={cn("flex", isUser ? "justify-end" : "justify-start")}>
       <div
-        className="max-w-[80%] px-3.5 py-2.5 rounded-lg text-sm leading-relaxed"
+        className="max-w-[80%] px-3.5 py-2.5 rounded-lg text-sm leading-relaxed select-text"
         style={
           isUser
             ? {

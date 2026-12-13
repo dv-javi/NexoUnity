@@ -185,7 +185,7 @@ function MemoryCard({ entry: e }: { entry: MemoryEntry }) {
         </div>
       </div>
 
-      <p className="text-xs text-muted leading-relaxed whitespace-pre-wrap break-words">
+      <p className="text-xs text-muted leading-relaxed whitespace-pre-wrap break-words select-text">
         {e.value.length > 300 ? e.value.slice(0, 300) + "…" : e.value}
       </p>
 

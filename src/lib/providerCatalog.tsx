@@ -42,8 +42,9 @@ export const PROVIDER_ORGS: ProviderOrg[] = [
   {
     id: "google", organization: "Google", displayName: "Google", category: "cloud",
     connections: [
-      { id: "gemini-cli", label: "Cuenta de Google", type: "oauth",   icon: <Terminal size={11} />, instructions: "npm install -g @google/gemini-cli" },
-      { id: "gemini-api", label: "Gemini API",       type: "api_key", icon: <Key size={11} />,      keysUrl: "https://aistudio.google.com/apikey", instructions: "Get key at aistudio.google.com/apikey" },
+      // No "Cuenta de Google": Gemini CLI no longer accepts personal Google sign-in
+      // ("This client is no longer supported for Gemini Code Assist for individuals").
+      { id: "gemini-api", label: "Gemini API", type: "api_key", icon: <Key size={11} />, keysUrl: "https://aistudio.google.com/apikey", instructions: "Clave gratuita en aistudio.google.com/apikey" },
     ],
   },
   {

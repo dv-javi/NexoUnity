@@ -171,6 +171,7 @@ export const ipc = {
     /** GitHub / Google / Microsoft in the macOS secure sign-in sheet. */
     oauth: (provider: "github" | "google" | "microsoft") => invoke<AuthStep>("auth_oauth", { provider }),
     signOut: () => invoke<boolean>("auth_sign_out"),
+    avatar: (url: string) => invoke<string | null>("auth_avatar", { url }),
   },
 
   window: {
