@@ -6,6 +6,15 @@
 # Everything runs inside main(), so a download cut short executes nothing.
 set -euo pipefail
 
+# Global, not local: the EXIT trap runs after main() has returned.
+NEXO_TMP=""
+cleanup() {
+  [ -n "$NEXO_TMP" ] || return 0
+  hdiutil detach -quiet "$NEXO_TMP/mnt" >/dev/null 2>&1 || true
+  rm -rf "$NEXO_TMP"
+}
+trap cleanup EXIT
+
 main() {
   local repo="dv-javi/NexoUnity" app="Nexo Unity.app" arch version dmg tmp dest expected actual
 
@@ -26,7 +35,7 @@ main() {
   dmg="Nexo.Unity_${version}_${arch}.dmg"
 
   tmp="$(mktemp -d)"
-  trap 'hdiutil detach -quiet "$tmp/mnt" >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
+  NEXO_TMP="$tmp"
 
   step "Descargando Nexo Unity $version ($arch)…"
   curl -fL --progress-bar -o "$tmp/$dmg" "https://github.com/$repo/releases/download/v$version/$dmg" \
