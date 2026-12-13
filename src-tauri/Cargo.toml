@@ -1,6 +1,6 @@
 [package]
 name = "nexo-unity"
-version = "0.1.9"
+version = "0.2.0"
 description = "Nexo Unity — Universal AI Agent Orchestration Platform"
 authors = ["Nexo Environment"]
 edition = "2021"
