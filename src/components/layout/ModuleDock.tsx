@@ -1,4 +1,4 @@
-import { Home, Layers, Bot, Brain, Puzzle, Settings } from "lucide-react";
+import { Layers, Bot, Brain, Puzzle, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAppStore, getActiveModule } from "@/stores/app";
 import type { NavSection, Module } from "@/types";
@@ -11,8 +11,8 @@ interface DockModule {
 }
 
 const TOP_MODULES: DockModule[] = [
-  { id: "home",         icon: Home,    section: "home",      label: "Inicio" },
-  { id: "workspace",    icon: Layers,  section: "workspace", label: "Espacio de trabajo" },
+  // Chats: home is the new-chat screen, so one button covers both.
+  { id: "workspace",    icon: Layers,  section: "home",      label: "Chats" },
   { id: "agents",       icon: Bot,     section: "agents",    label: "Agentes" },
   { id: "intelligence", icon: Brain,   section: "accounts",  label: "Inteligencia" },
   { id: "extensions",   icon: Puzzle,  section: "extensions",label: "Extensiones" },
@@ -35,7 +35,7 @@ export function ModuleDock() {
         <DockButton
           key={id}
           label={label}
-          active={activeModule === id}
+          active={activeModule === id || (id === "workspace" && activeModule === "home")}
           onClick={() => setActiveSection(section)}
         >
           <Icon size={16} />

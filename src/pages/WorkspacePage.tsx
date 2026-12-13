@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
-import { FolderOpen, Loader2, ShieldAlert } from "lucide-react";
+import { ChevronRight, FolderOpen, Loader2, ShieldAlert } from "lucide-react";
+import Markdown, { type Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { open as openUrl } from "@tauri-apps/plugin-shell";
 import { ChatComposer } from "@/components/chat/ChatComposer";
 import { sendTurn } from "@/lib/chat";
 import { dbMessages, dbSessions, type DbMessage, type DbSession } from "@/lib/db";
 import { ipc } from "@/lib/ipc";
-import { cn } from "@/lib/utils";
 import { useAppStore } from "@/stores/app";
 import { HomePage } from "@/pages/HomePage";
 import type { AgentDenial } from "@/types";
@@ -118,16 +120,75 @@ function Message({ role, text }: { role: "user" | "assistant"; text: string }) {
     );
   }
   return (
-    <div className="text-sm text-chrome leading-relaxed [overflow-wrap:anywhere] select-text">
-      {text.split("\n").map((line, i) => (
-        // "› Tool" lines are the agent's tool calls: quieter, like Claude's tool rows.
-        <span key={i} className={cn("block whitespace-pre-wrap", line.startsWith("› ") && "text-2xs text-muted font-mono")}>
-          {line || " "}
-        </span>
-      ))}
+    <div className="text-sm text-chrome leading-relaxed [overflow-wrap:anywhere] select-text space-y-3">
+      {segments(text).map((seg, i) =>
+        seg.tools ? <ToolGroup key={i} tools={seg.tools} /> : <Markdown key={i} remarkPlugins={[remarkGfm]} components={MD}>{seg.md}</Markdown>,
+      )}
     </div>
   );
 }
+
+/** Splits a reply into Markdown and runs of "› Tool · detail" lines (the agent's tool calls). */
+export function segments(text: string): { md?: string; tools?: string[] }[] {
+  const out: { md?: string; tools?: string[] }[] = [];
+  for (const line of text.split("\n")) {
+    const last = out[out.length - 1];
+    if (line.startsWith("› ")) {
+      if (last?.tools) last.tools.push(line.slice(2));
+      else out.push({ tools: [line.slice(2)] });
+    } else if (last?.tools && !line.trim()) {
+      continue;
+    } else if (last?.md !== undefined) {
+      last.md += "\n" + line;
+    } else {
+      out.push({ md: line });
+    }
+  }
+  return out.filter((s) => s.tools || s.md?.trim());
+}
+
+/** "Ejecutó 4 comandos ›", folded like Claude's tool rows. */
+function ToolGroup({ tools }: { tools: string[] }) {
+  const n = tools.length;
+  const label = tools.every((t) => t.startsWith("Bash"))
+    ? `Ejecutó ${n} ${n === 1 ? "comando" : "comandos"}`
+    : `Usó ${n} ${n === 1 ? "herramienta" : "herramientas"}`;
+  return (
+    <details className="group text-xs text-muted">
+      <summary className="cursor-pointer list-none inline-flex items-center gap-1 hover:text-chrome">
+        {label} <ChevronRight size={12} className="transition-transform group-open:rotate-90" />
+      </summary>
+      <ul className="mt-1.5 ml-1 pl-3 border-l border-white/[0.08] space-y-1 font-mono text-2xs">
+        {tools.map((t, i) => <li key={i} className="truncate" title={t}>{t}</li>)}
+      </ul>
+    </details>
+  );
+}
+
+const MD: Components = {
+  p: ({ children }) => <p className="whitespace-pre-wrap">{children}</p>,
+  strong: ({ children }) => <strong className="font-semibold text-platinum">{children}</strong>,
+  ul: ({ children }) => <ul className="list-disc pl-5 space-y-1.5">{children}</ul>,
+  ol: ({ children }) => <ol className="list-decimal pl-5 space-y-1.5">{children}</ol>,
+  h1: ({ children }) => <h3 className="text-base font-semibold text-platinum">{children}</h3>,
+  h2: ({ children }) => <h3 className="text-base font-semibold text-platinum">{children}</h3>,
+  h3: ({ children }) => <h4 className="text-sm font-semibold text-platinum">{children}</h4>,
+  a: ({ href, children }) => (
+    <a href={href} onClick={(e) => { e.preventDefault(); if (href?.startsWith("http")) void openUrl(href); }} className="text-sky-400 hover:underline cursor-pointer">
+      {children}
+    </a>
+  ),
+  code: ({ className, children }) =>
+    className ? (
+      <code className="block">{children}</code>
+    ) : (
+      <code className="px-1.5 py-0.5 rounded bg-white/[0.07] text-[12px] font-mono text-platinum">{children}</code>
+    ),
+  pre: ({ children }) => <pre className="rounded-lg bg-white/[0.04] border border-white/[0.06] p-3 overflow-x-auto text-[12px] font-mono">{children}</pre>,
+  table: ({ children }) => <div className="overflow-x-auto"><table className="text-xs border-collapse">{children}</table></div>,
+  th: ({ children }) => <th className="text-left font-medium px-2 py-1 border-b border-white/[0.1]">{children}</th>,
+  td: ({ children }) => <td className="px-2 py-1 border-b border-white/[0.05]">{children}</td>,
+};
 
 /** The agent stopped for lack of a permission: allow those tools, or lift limits for this one step. */
 function PermissionNotice({
@@ -143,7 +204,7 @@ function PermissionNotice({
   } catch {
     /* an old or broken record: show nothing */
   }
-  const tools = [...new Set(denials.map((d) => d.tool))];
+  const tools = [...new Set(denials.map((d) => d.tool))].filter((t) => t !== "AskUserQuestion");
   if (!tools.length) return null;
   return (
     <div className="rounded-xl border border-amber-400/25 bg-amber-400/[0.06] px-4 py-3 space-y-2">

@@ -87,10 +87,10 @@ pub async fn start_agent_session(
     // Claude Code only: continue an earlier conversation, and tools the user has just allowed.
     resume: Option<String>,
     allowed_tools: Option<Vec<String>>,
-    // Claude Code's --permission-mode: default, acceptEdits, plan or bypassPermissions.
+    // Claude Code's --permission-mode: default, acceptEdits, auto, plan or bypassPermissions.
     permission_mode: Option<String>,
 ) -> Result<AgentSessionResult, String> {
-    if permission_mode.as_deref().is_some_and(|m| !["default", "acceptEdits", "plan", "bypassPermissions"].contains(&m)) {
+    if permission_mode.as_deref().is_some_and(|m| !["default", "acceptEdits", "auto", "plan", "bypassPermissions"].contains(&m)) {
         return Err("Modo de permisos no válido".into());
     }
     let token = |t: &String| !t.is_empty() && !t.starts_with('-') && t.chars().all(|c| c.is_ascii_alphanumeric() || "_-:".contains(c));
@@ -103,6 +103,12 @@ pub async fn start_agent_session(
                 "--output-format".to_string(),
                 "stream-json".to_string(),
                 "--verbose".to_string(),
+                // Print mode can't show the multiple-choice card; Claude asks in its reply instead.
+                "--disallowedTools".to_string(),
+                "AskUserQuestion".to_string(),
+                // What the Claude app adds for a chat: the person's language, Markdown, plain questions.
+                "--append-system-prompt".to_string(),
+                CHAT_PROMPT.to_string(),
             ];
             if let Some(m) = permission_mode {
                 a.extend(["--permission-mode".to_string(), m]);
@@ -261,6 +267,9 @@ pub struct AgentResult {
     pub reply: String,
 }
 
+const CHAT_PROMPT: &str = "You are talking to the user in the Nexo Unity chat. Always reply in the language the user writes in. \
+Format replies in Markdown. If you need the user to choose or confirm something, ask it plainly in your reply and end your turn: they answer in the chat.";
+
 /// Terminal output without colour/cursor escape sequences (ESC [ … letter, ESC ] … BEL) or CRs.
 fn strip_ansi(s: &str) -> String {
     let (mut out, mut it) = (String::new(), s.chars().peekable());
@@ -287,7 +296,18 @@ fn visible(line: &str) -> Option<String> {
             let parts: Vec<String> = v.pointer("/message/content")?.as_array()?.iter().filter_map(|c| {
                 match c.get("type")?.as_str()? {
                     "text" => Some(c.get("text")?.as_str()?.to_string()),
-                    "tool_use" => Some(format!("› {}", c.get("name")?.as_str()?)),
+                    "tool_use" => {
+                        // "› Bash · git status": the tool, then what it was for or worked on.
+                        let input = c.get("input");
+                        let detail = ["description", "command", "file_path", "pattern", "url", "path"].iter()
+                            .find_map(|k| input?.get(*k)?.as_str())
+                            .map(|d| d.lines().next().unwrap_or_default().chars().take(90).collect::<String>());
+                        let name = c.get("name")?.as_str()?;
+                        Some(match detail {
+                            Some(d) if !d.is_empty() => format!("› {name} · {d}"),
+                            _ => format!("› {name}"),
+                        })
+                    }
                     _ => None,
                 }
             }).collect();
@@ -362,8 +382,8 @@ mod tests {
     fn shows_only_text_tools_and_errors() {
         assert_eq!(visible(r#"{"type":"system","subtype":"hook_started"}"#), None);
         assert_eq!(
-            visible(r#"{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"x"},{"type":"text","text":"Hecho."},{"type":"tool_use","name":"Bash"}]}}"#).as_deref(),
-            Some("Hecho.\n\n› Bash\n\n")
+            visible(r#"{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"x"},{"type":"text","text":"Hecho."},{"type":"tool_use","name":"Bash","input":{"command":"ls -la\nmore","description":"List files"}}]}}"#).as_deref(),
+            Some("Hecho.\n\n› Bash · List files\n\n")
         );
         assert_eq!(visible(r#"{"type":"user","message":{"content":[{"type":"tool_result"}]}}"#), None);
         assert_eq!(visible(r#"{"type":"result","is_error":false,"result":"ok"}"#), None);
