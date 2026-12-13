@@ -10,6 +10,9 @@ interface AppState {
   setActiveSection: (section: NavSection) => void;
   setContextPanelOpen: (open: boolean) => void;
   setOnboardingCompleted: (completed: boolean) => void;
+  /** The chat open in the workspace: its folder and Claude Code session id (null = new chat). */
+  chat: { cwd: string | null; id: string | null; nonce: number };
+  openChat: (cwd: string | null, id: string | null) => void;
 }
 
 export function getActiveModule(section: NavSection): Module {
@@ -25,6 +28,8 @@ export const useAppStore = create<AppState>()(
       setActiveSection: (section) => set({ activeSection: section }),
       setContextPanelOpen: (open) => set({ contextPanelOpen: open }),
       setOnboardingCompleted: (completed) => set({ onboardingCompleted: completed }),
+      chat: { cwd: null, id: null, nonce: 0 },
+      openChat: (cwd, id) => set((s) => ({ chat: { cwd, id, nonce: s.chat.nonce + 1 }, activeSection: "workspace" })),
     }),
     {
       name: "nexo-app-state",

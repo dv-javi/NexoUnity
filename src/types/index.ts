@@ -300,3 +300,8 @@ export interface AgentResult {
   outputTokens: number;
   isError: boolean;
 }
+
+// ── Claude Code chats (~/.claude/projects) ───────────────────────────────────
+export interface ChatSummary { id: string; title: string; updated: number }
+export interface ChatProject { path: string; name: string; chats: ChatSummary[] }
+export interface ChatLine { role: "user" | "assistant"; text: string }

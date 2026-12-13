@@ -85,6 +85,8 @@ pub fn run() {
             commands::accounts::account_logout,
             commands::accounts::list_accounts,
             commands::library::library_list,
+            commands::chats::chats_list,
+            commands::chats::chat_messages,
             commands::library::library_action,
             commands::notch::notch_show,
             commands::notch::notch_expand,

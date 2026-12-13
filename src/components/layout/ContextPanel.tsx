@@ -1,8 +1,9 @@
 import {
-  Layers, History, Bot, Users, Cpu, Brain,
+  Bot, Users, Cpu, Brain,
   Puzzle, Plug, ListTodo, BarChart3, Settings,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ChatsSidebar } from "@/components/layout/ChatsSidebar";
 import { useAppStore, getActiveModule } from "@/stores/app";
 import type { NavSection, Module } from "@/types";
 
@@ -14,11 +15,8 @@ interface PanelSection {
 
 const MODULE_SECTIONS: Record<Exclude<Module, "home">, { title: string; sections: PanelSection[] }> = {
   workspace: {
-    title: "ESPACIO DE TRABAJO",
-    sections: [
-      { id: "workspace", label: "Archivos",    icon: Layers },
-      { id: "sessions",  label: "Sesiones", icon: History },
-    ],
+    title: "CHATS",
+    sections: [],
   },
   agents: {
     title: "AGENTES",
@@ -73,7 +71,7 @@ export function ContextPanel() {
         <span className="label-industrial">{config.title}</span>
       </div>
 
-      {/* Nav items */}
+      {activeModule === "workspace" ? <ChatsSidebar /> : (
       <nav className="flex-1 overflow-y-auto py-1 px-1.5">
         {config.sections.map(({ id, label, icon: Icon }) => {
           const active = activeSection === id;
@@ -94,6 +92,7 @@ export function ContextPanel() {
           );
         })}
       </nav>
+      )}
     </div>
   );
 }

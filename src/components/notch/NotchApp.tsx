@@ -204,26 +204,41 @@ function PermissionBanner({ s }: { s: DbSession }) {
     await dbSessions.clearPermission(s.id);
     void qc.invalidateQueries({ queryKey: ["sessions"] });
   };
+  // Claude Code guards its own folder (~/.claude) whatever Nexo allows, so "allow" would only loop.
+  const guarded = denials.some((d) => d.detail?.includes("/.claude/"));
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    await navigator.clipboard.writeText(denials.map((d) => d.detail).filter(Boolean).join("\n"));
+    setCopied(true);
+  };
   return (
     <div className="mt-2 rounded-xl border border-amber-400/25 bg-amber-400/[0.07] px-3 py-2 flex items-center gap-3 flex-shrink-0">
       <ShieldAlert size={14} className="text-amber-400 flex-shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="text-xs truncate">
-          {nameOf(s.provider_id)} necesita permiso para usar <b>{tools.join(", ")}</b>
+          {guarded
+            ? `${nameOf(s.provider_id)} no puede tocar ~/.claude: hazlo tú en la terminal`
+            : <>{nameOf(s.provider_id)} necesita permiso para usar <b>{tools.join(", ")}</b></>}
         </p>
         <p className="text-2xs text-muted truncate font-mono">{denials[0]?.detail || s.title}</p>
       </div>
-      <button
-        onClick={async () => {
-          await clear();
-          await send(s, `Ya tienes permiso para usar ${tools.join(", ")}. Continúa donde lo dejaste.`, tools);
-        }}
-        className="h-7 px-3 rounded-full text-2xs font-medium bg-[#F2F2F2] text-black flex-shrink-0"
-      >
-        Permitir y continuar
-      </button>
+      {guarded ? (
+        <button onClick={copy} className="h-7 px-3 rounded-full text-2xs font-medium bg-[#F2F2F2] text-black flex-shrink-0">
+          {copied ? "Copiado" : "Copiar comando"}
+        </button>
+      ) : (
+        <button
+          onClick={async () => {
+            await clear();
+            await send(s, `Ya tienes permiso para usar ${tools.join(", ")}. Continúa donde lo dejaste.`, tools);
+          }}
+          className="h-7 px-3 rounded-full text-2xs font-medium bg-[#F2F2F2] text-black flex-shrink-0"
+        >
+          Permitir y continuar
+        </button>
+      )}
       <button onClick={clear} className="h-7 px-2 text-2xs text-muted hover:text-chrome flex-shrink-0">
-        Ignorar
+        {guarded ? "Cerrar" : "Ignorar"}
       </button>
     </div>
   );

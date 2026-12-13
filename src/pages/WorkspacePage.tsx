@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -10,6 +10,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { ipc } from "@/lib/ipc";
 import { dbSessions } from "@/lib/db";
 import { cn } from "@/lib/utils";
+import { useAppStore } from "@/stores/app";
+import type { AgentResult } from "@/types";
 const uuidv4 = () => crypto.randomUUID();
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -30,6 +32,25 @@ export function WorkspacePage() {
   const [isRunning, setIsRunning] = useState(false);
   const [selectedProvider, setSelectedProvider] = useState("claude-code");
   const unlistenRef = useRef<(() => void) | null>(null);
+  const qc = useQueryClient();
+  const chat = useAppStore((s) => s.chat);
+  // Claude Code's id for this conversation; set, follow-ups continue it with --resume.
+  const [agentId, setAgentId] = useState<string | null>(null);
+
+  // Opening a chat from the sidebar: its folder and its history.
+  useEffect(() => {
+    if (!chat.nonce) return;
+    unlistenRef.current?.();
+    setIsRunning(false);
+    setWorkspacePath(chat.cwd);
+    setAgentId(chat.id);
+    setMessages([]);
+    if (chat.id) {
+      void ipc.chats.messages(chat.id).then((lines) =>
+        setMessages(lines.map((l) => ({ id: uuidv4(), role: l.role, content: l.text }))),
+      );
+    }
+  }, [chat]);
 
   const { data: providers = [] } = useQuery({
     queryKey: ["providers", "detected"],
@@ -44,7 +65,11 @@ export function WorkspacePage() {
   const openFolder = useCallback(async () => {
     try {
       const path = await ipc.dialog.pickFolder("Abrir carpeta del proyecto");
-      if (path) setWorkspacePath(path);
+      if (path) {
+        setWorkspacePath(path);
+        setAgentId(null); // a new chat in that folder
+        setMessages([]);
+      }
     } catch (e) {
       console.error("No se pudo abrir el selector de carpetas", e);
     }
@@ -89,6 +114,12 @@ export function WorkspacePage() {
     });
     unlistenRef.current = unlisten;
 
+    const unlistenResult = await listen<AgentResult>("agent:result", (ev) => {
+      if (ev.payload.sessionId !== sessionId) return;
+      if (ev.payload.agentSessionId) setAgentId(ev.payload.agentSessionId);
+      unlistenResult();
+    });
+
     // Also listen for exit
     const unlistenExit = await listen(`agent:exit:${sessionId}`, async () => {
       setMessages((prev) =>
@@ -98,6 +129,7 @@ export function WorkspacePage() {
       );
       setIsRunning(false);
       await dbSessions.updateStatus(sessionId, "completed").catch(() => {});
+      void qc.invalidateQueries({ queryKey: ["chats"] });
       unlistenExit();
     });
 
@@ -108,6 +140,7 @@ export function WorkspacePage() {
         sessionId,
         cwd: workspacePath ?? undefined,
         prompt,
+        resume: selectedProvider === "claude-code" ? agentId ?? undefined : undefined,
       });
     } catch (err) {
       setMessages((prev) =>
@@ -120,7 +153,7 @@ export function WorkspacePage() {
       setIsRunning(false);
       await dbSessions.updateStatus(sessionId, "error").catch(() => {});
     }
-  }, [isRunning, selectedProvider, workspacePath]);
+  }, [isRunning, selectedProvider, workspacePath, agentId, qc]);
 
   const stopSession = useCallback(async () => {
     if (currentSessionId) {

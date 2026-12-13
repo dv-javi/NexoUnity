@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import type {
+  ChatLine,
+  ChatProject,
   Library,
   LibraryAction,
   ProviderAccount,
@@ -107,6 +109,11 @@ export const ipc = {
     accounts: () => invoke<ProviderAccount[]>("list_accounts"),
     openCliLogin: (providerId: string) =>
       invoke<ConnectResult>("open_cli_login", { providerId }),
+  },
+
+  chats: {
+    list: () => invoke<ChatProject[]>("chats_list"),
+    messages: (id: string) => invoke<ChatLine[]>("chat_messages", { id }),
   },
 
   dialog: {
