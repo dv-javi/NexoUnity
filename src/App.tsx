@@ -21,13 +21,13 @@ import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
 import { AuthGate } from "@/components/auth/AuthGate";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { UpdateBanner } from "@/components/layout/UpdateBanner";
-import { useAppStore, getActiveModule } from "@/stores/app";
+import { useAppStore } from "@/stores/app";
 import type { AgentResult, NavSection } from "@/types";
 import { useEffect } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { useQueryClient } from "@tanstack/react-query";
 import { ipc } from "@/lib/ipc";
-import { dbSessions } from "@/lib/db";
+import { dbMessages, dbSessions } from "@/lib/db";
 import { useBootStore } from "@/stores/bootStore";
 
 const qc = new QueryClient({
@@ -66,19 +66,27 @@ function useNotchBridge() {
     void ipc.notch.show(notch).catch(() => {});
   }, [notch]);
   useEffect(() => {
+    // The main window keeps every chat's history, whichever window started the turn.
     const off = listen<AgentResult>("agent:result", async (e) => {
-      await dbSessions.recordResult(e.payload).catch(() => {});
+      const r = e.payload;
+      await dbSessions.recordResult(r).catch(() => {});
+      if (r.reply) await dbMessages.add(r.sessionId, "assistant", r.reply).catch(() => {}); // not a chat (e.g. Agents page)
       void qc.invalidateQueries({ queryKey: ["sessions"] });
+      void qc.invalidateQueries({ queryKey: ["messages", r.sessionId] });
     });
-    return () => void off.then((f) => f());
+    // "Abrir en la app" from the notch.
+    const offOpen = listen<string>("nexo:open-chat", (e) => useAppStore.getState().openChat(e.payload));
+    return () => {
+      void off.then((f) => f());
+      void offOpen.then((f) => f());
+    };
   }, [qc]);
 }
 
 function MainShell() {
   useNotchBridge();
-  const { activeSection, contextPanelOpen } = useAppStore();
-  const activeModule = getActiveModule(activeSection);
-  const showPanel = contextPanelOpen && activeModule !== "home";
+  const { contextPanelOpen } = useAppStore();
+  const showPanel = contextPanelOpen;
 
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-black">

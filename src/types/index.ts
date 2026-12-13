@@ -299,9 +299,10 @@ export interface AgentResult {
   inputTokens: number;
   outputTokens: number;
   isError: boolean;
+  /** Everything the run showed, kept as the assistant's message in the chat. */
+  reply: string;
 }
 
-// ── Claude Code chats (~/.claude/projects) ───────────────────────────────────
-export interface ChatSummary { id: string; title: string; updated: number }
-export interface ChatProject { path: string; name: string; chats: ChatSummary[] }
-export interface ChatLine { role: "user" | "assistant"; text: string }
+
+/** Claude Code's --permission-mode, chosen in the chat composer. */
+export type PermissionMode = "default" | "acceptEdits" | "plan" | "bypassPermissions";

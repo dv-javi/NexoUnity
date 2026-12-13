@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { NavSection, Module } from "@/types";
+import type { NavSection, Module, PermissionMode } from "@/types";
 import { SECTION_TO_MODULE } from "@/types";
 
 interface AppState {
@@ -10,9 +10,13 @@ interface AppState {
   setActiveSection: (section: NavSection) => void;
   setContextPanelOpen: (open: boolean) => void;
   setOnboardingCompleted: (completed: boolean) => void;
-  /** The chat open in the workspace: its folder and Claude Code session id (null = new chat). */
-  chat: { cwd: string | null; id: string | null; nonce: number };
-  openChat: (cwd: string | null, id: string | null) => void;
+  /** The chat on screen (a sessions row); null shows the new-chat screen. */
+  chatId: string | null;
+  openChat: (id: string) => void;
+  newChat: () => void;
+  /** How much Claude may do without asking, for every new turn. */
+  permissionMode: PermissionMode;
+  setPermissionMode: (m: PermissionMode) => void;
 }
 
 export function getActiveModule(section: NavSection): Module {
@@ -28,8 +32,11 @@ export const useAppStore = create<AppState>()(
       setActiveSection: (section) => set({ activeSection: section }),
       setContextPanelOpen: (open) => set({ contextPanelOpen: open }),
       setOnboardingCompleted: (completed) => set({ onboardingCompleted: completed }),
-      chat: { cwd: null, id: null, nonce: 0 },
-      openChat: (cwd, id) => set((s) => ({ chat: { cwd, id, nonce: s.chat.nonce + 1 }, activeSection: "workspace" })),
+      chatId: null,
+      openChat: (id) => set({ chatId: id, activeSection: "workspace" }),
+      newChat: () => set({ chatId: null, activeSection: "home" }),
+      permissionMode: "acceptEdits",
+      setPermissionMode: (permissionMode) => set({ permissionMode }),
     }),
     {
       name: "nexo-app-state",
@@ -37,6 +44,8 @@ export const useAppStore = create<AppState>()(
         contextPanelOpen: s.contextPanelOpen,
         onboardingCompleted: s.onboardingCompleted,
         activeSection: s.activeSection,
+        chatId: s.chatId,
+        permissionMode: s.permissionMode,
       }),
     }
   )

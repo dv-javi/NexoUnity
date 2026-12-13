@@ -6,12 +6,12 @@ import { UsageMeter } from "@/components/usage/UsageMeter";
 import { useCallback } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { PanelLeft, PanelLeftClose } from "lucide-react";
-import { useAppStore, getActiveModule } from "@/stores/app";
+import { useAppStore } from "@/stores/app";
 import type { NavSection } from "@/types";
 
 const SECTION_TITLES: Record<NavSection, string> = {
-  home:         "Inicio",
-  workspace:    "Workspace",
+  home:         "Nuevo chat",
+  workspace:    "Chat",
   sessions:     "Sesiones",
   agents:       "Agentes",
   accounts:     "Proveedores",
@@ -26,8 +26,6 @@ const SECTION_TITLES: Record<NavSection, string> = {
 
 export function NativeTitleBar() {
   const { activeSection, contextPanelOpen, setContextPanelOpen } = useAppStore();
-  const activeModule = getActiveModule(activeSection);
-  const panelToggleVisible = activeModule !== "home";
 
   const handleMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 0 || e.detail > 1) return;
@@ -43,8 +41,7 @@ export function NativeTitleBar() {
       onMouseDown={handleMouseDown}
     >
       <div className="flex items-center gap-2 flex-shrink-0 pl-[var(--traffic-light-offset)]">
-        {panelToggleVisible && (
-          <button
+        <button
             data-no-drag
             className="ml-1 w-7 h-7 flex items-center justify-center rounded-md text-white/35 hover:text-white/70 hover:bg-white/[0.06] transition-colors"
             onClick={() => setContextPanelOpen(!contextPanelOpen)}
@@ -52,7 +49,6 @@ export function NativeTitleBar() {
           >
             {contextPanelOpen ? <PanelLeftClose size={14} /> : <PanelLeft size={14} />}
           </button>
-        )}
       </div>
 
       {/* Centred like a native macOS title, independent of what sits on either side. */}

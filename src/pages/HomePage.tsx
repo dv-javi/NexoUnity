@@ -1,13 +1,14 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState } from "react";
 import { motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUp, Paperclip, FolderOpen, ChevronDown, History, Zap, Plug } from "lucide-react";
+import { ChatComposer } from "@/components/chat/ChatComposer";
 import { cn } from "@/lib/utils";
+import { startChat } from "@/lib/chat";
+import { dbSessions } from "@/lib/db";
 import { useAppStore } from "@/stores/app";
 import { ipc } from "@/lib/ipc";
 import { useAuthStore } from "@/stores/auth";
 import { useUsage, UsageBlock } from "@/components/usage/UsageMeter";
-import type { NavSection } from "@/types";
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -34,7 +35,6 @@ export function HomePage() {
             <Composer />
           </motion.div>
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, delay: 0.25 }} className="flex flex-col gap-9">
-            <QuickAccess />
             <UsageOverview />
           </motion.div>
         </div>
@@ -67,167 +67,29 @@ function Hero() {
 
 // ── Composer ───────────────────────────────────────────────────────────────
 
+/** Starts a chat: the first message, the folder it works in and the agent. */
 function Composer() {
-  const { setActiveSection } = useAppStore();
-  const [value, setValue] = useState("");
-  const [focused, setFocused] = useState(false);
-  const [selectedProvider, setSelectedProvider] = useState<string>("auto");
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  const { data: providers = [] } = useQuery({
-    queryKey: ["providers", "detected"],
-    queryFn: () => ipc.providers.detect(),
-    staleTime: 60_000,
-  });
-
-  const detectedProviders = providers.filter((p) => p.detected);
-
-  useEffect(() => {
-    const ta = textareaRef.current;
-    if (!ta) return;
-    ta.style.height = "auto";
-    ta.style.height = `${Math.min(ta.scrollHeight, 200)}px`;
-  }, [value]);
-
-  const handleSubmit = useCallback((e?: React.FormEvent) => {
-    e?.preventDefault();
-    if (!value.trim()) return;
-    setActiveSection("workspace");
-  }, [value, setActiveSection]);
-
-  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-      e.preventDefault();
-      handleSubmit();
-    }
-  }, [handleSubmit]);
+  const openChat = useAppStore((s) => s.openChat);
+  const { data: recent = [] } = useQuery({ queryKey: ["sessions", "chats"], queryFn: () => dbSessions.list(300) });
+  const [folder, setFolder] = useState<string | null | undefined>(undefined);
+  const [agent, setAgent] = useState("claude-code");
+  // Until one is picked, the folder of the latest chat, like the Claude app.
+  const cwd = folder === undefined ? (recent[0]?.workspace_path ?? null) : folder;
 
   return (
-    <form onSubmit={handleSubmit}>
-      <div
-        className="relative rounded-xl transition-all duration-200"
-        style={{
-          background: "#0C0C0C",
-          border: focused
-            ? "1px solid rgba(255,255,255,0.2)"
-            : "1px solid rgba(255,255,255,0.07)",
-          boxShadow: focused
-            ? "0 0 0 3px rgba(255,255,255,0.03)"
-            : "none",
-        }}
-      >
-        <textarea
-          ref={textareaRef}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          onKeyDown={handleKeyDown}
-          placeholder="Describe una tarea, pregunta algo o inicia una sesión…"
-          rows={3}
-          className="w-full resize-none bg-transparent px-4 pt-4 pb-3 text-sm text-platinum placeholder:text-muted outline-none leading-relaxed min-h-[80px] max-h-[200px]"
-        />
-
-        <div
-          className="flex items-center px-3 pb-3 gap-2"
-          style={{ borderTop: "1px solid rgba(255,255,255,0.04)" }}
-        >
-          <div className="flex items-center gap-1 flex-1 min-w-0">
-            <ComposerButton icon={<Paperclip size={12} />} label="Adjuntar" />
-            <ComposerButton icon={<FolderOpen size={12} />} label="Sin workspace" chevron onClick={() => setActiveSection("workspace")} />
-          </div>
-
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <div className="relative flex items-center">
-              <select
-                value={selectedProvider}
-                onChange={(e) => setSelectedProvider(e.target.value)}
-                className="appearance-none h-7 pl-2.5 pr-7 rounded text-xs cursor-pointer bg-transparent outline-none transition-colors"
-                style={{ border: "1px solid rgba(255,255,255,0.08)", color: "#6B6B6B" }}
-              >
-                <option value="auto">Auto</option>
-                {detectedProviders.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-              </select>
-              <ChevronDown size={9} className="absolute right-2 pointer-events-none" style={{ color: "#3A3A3A" }} />
-            </div>
-
-            <button
-              type="submit"
-              disabled={!value.trim()}
-              className={cn(
-                "w-8 h-8 rounded flex items-center justify-center transition-all duration-150",
-                !value.trim()
-                  ? "cursor-not-allowed"
-                  : "hover:opacity-80 active:scale-95"
-              )}
-              style={{
-                background: value.trim() ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.05)",
-                color: value.trim() ? "#E8E8E8" : "rgba(255,255,255,0.2)",
-              }}
-            >
-              <ArrowUp size={13} />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-1.5 flex justify-end pr-1">
-        <span className="text-2xs text-white/20">⌘↵ para enviar</span>
-      </div>
-    </form>
-  );
-}
-
-function ComposerButton({
-  icon, label, chevron, onClick,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  chevron?: boolean;
-  onClick?: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex items-center gap-1.5 h-7 px-2 rounded text-xs text-muted hover:text-chrome transition-colors hover:bg-white/[0.03]"
-    >
-      {icon}
-      <span className="truncate max-w-[100px]">{label}</span>
-      {chevron && <ChevronDown size={9} className="opacity-40 flex-shrink-0" />}
-    </button>
+    <ChatComposer
+      autoFocus
+      placeholder="¿Qué hacemos hoy?"
+      folder={cwd}
+      onPickFolder={() => void ipc.dialog.pickFolder("Carpeta del chat").then((p) => p && setFolder(p))}
+      agent={agent}
+      onAgent={setAgent}
+      onSend={async (text) => openChat(await startChat(text, cwd, agent))}
+    />
   );
 }
 
 // ── Quick Access ───────────────────────────────────────────────────────────
-
-function QuickAccess() {
-  const setActiveSection = useAppStore((s) => s.setActiveSection);
-  const actions: { label: string; hint: string; icon: React.ReactNode; to: NavSection }[] = [
-    { label: "Nueva sesión", hint: "Habla con un agente", icon: <Zap size={14} />, to: "workspace" },
-    { label: "Sesiones", hint: "Retoma donde lo dejaste", icon: <History size={14} />, to: "sessions" },
-    { label: "Proveedores", hint: "Cuentas y API keys", icon: <Plug size={14} />, to: "accounts" },
-  ];
-  return (
-    <div className="grid grid-cols-3 gap-2.5">
-      {actions.map((a) => (
-        <button
-          key={a.label}
-          onClick={() => setActiveSection(a.to)}
-          className="group text-left rounded-xl px-3.5 py-3 border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.045] hover:border-white/[0.12] transition-colors"
-        >
-          <span className="text-white/45 group-hover:text-white/80 transition-colors">{a.icon}</span>
-          <p className="mt-2.5 text-xs font-medium text-chrome">{a.label}</p>
-          <p className="text-2xs text-muted mt-0.5">{a.hint}</p>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-// ── Usage ──────────────────────────────────────────────────────────────────
 
 function UsageOverview() {
   const { data = [], isLoading } = useUsage();

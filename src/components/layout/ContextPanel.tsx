@@ -53,9 +53,8 @@ export function ContextPanel() {
   const { activeSection, setActiveSection } = useAppStore();
   const activeModule = getActiveModule(activeSection);
 
-  if (activeModule === "home") return null;
-
-  const config = MODULE_SECTIONS[activeModule as Exclude<Module, "home">];
+  // Home is the new-chat screen: it shares the chats sidebar with the workspace.
+  const config = MODULE_SECTIONS[(activeModule === "home" ? "workspace" : activeModule) as Exclude<Module, "home">];
   if (!config) return null;
 
   return (
@@ -71,7 +70,7 @@ export function ContextPanel() {
         <span className="label-industrial">{config.title}</span>
       </div>
 
-      {activeModule === "workspace" ? <ChatsSidebar /> : (
+      {activeModule === "workspace" || activeModule === "home" ? <ChatsSidebar /> : (
       <nav className="flex-1 overflow-y-auto py-1 px-1.5">
         {config.sections.map(({ id, label, icon: Icon }) => {
           const active = activeSection === id;

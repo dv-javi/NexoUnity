@@ -87,7 +87,12 @@ pub async fn start_agent_session(
     // Claude Code only: continue an earlier conversation, and tools the user has just allowed.
     resume: Option<String>,
     allowed_tools: Option<Vec<String>>,
+    // Claude Code's --permission-mode: default, acceptEdits, plan or bypassPermissions.
+    permission_mode: Option<String>,
 ) -> Result<AgentSessionResult, String> {
+    if permission_mode.as_deref().is_some_and(|m| !["default", "acceptEdits", "plan", "bypassPermissions"].contains(&m)) {
+        return Err("Modo de permisos no válido".into());
+    }
     let token = |t: &String| !t.is_empty() && !t.starts_with('-') && t.chars().all(|c| c.is_ascii_alphanumeric() || "_-:".contains(c));
     if resume.iter().chain(allowed_tools.iter().flatten()).any(|t| !token(t)) {
         return Err("Petición no válida".into());
@@ -99,6 +104,9 @@ pub async fn start_agent_session(
                 "stream-json".to_string(),
                 "--verbose".to_string(),
             ];
+            if let Some(m) = permission_mode {
+                a.extend(["--permission-mode".to_string(), m]);
+            }
             if let Some(id) = resume {
                 a.extend(["--resume".to_string(), id]);
             }
@@ -159,6 +167,9 @@ pub async fn start_agent_session(
         let mut buf = [0u8; 8192];
         let mut reader = reader;
         let (mut pending, mut tally) = (String::new(), Tally::default());
+        // Every run ends with one agent:result carrying the whole reply; providers without a
+        // result event (Codex, Gemini) get one built from their output when it ends.
+        let (mut reply, mut done) = (String::new(), false);
         loop {
             match reader.read(&mut buf) {
                 Ok(0) => break,
@@ -170,20 +181,34 @@ pub async fn start_agent_session(
                         while let Some(i) = pending.find('\n') {
                             let line: String = pending.drain(..=i).collect();
                             if let Some(text) = visible(&line) {
+                                reply.push_str(&text);
                                 let _ = app_clone.emit(&format!("agent:data:{emit_id}"), text);
                             }
                             if let Some(mut r) = tally.line(&line) {
                                 r.session_id = emit_id.clone();
                                 r.provider_id = result_provider.clone();
+                                r.reply = reply.trim().to_string();
+                                done = true;
                                 let _ = app_clone.emit("agent:result", r);
                             }
                         }
                     } else {
+                        reply.push_str(&strip_ansi(&data));
                         let _ = app_clone.emit(&format!("agent:data:{emit_id}"), data);
                     }
                 }
                 Err(_) => break,
             }
+        }
+        if !done {
+            let reply = reply.trim().to_string();
+            let _ = app_clone.emit("agent:result", AgentResult {
+                session_id: emit_id,
+                provider_id: result_provider,
+                summary: reply.chars().rev().take(600).collect::<Vec<_>>().into_iter().rev().collect(),
+                reply,
+                ..Default::default()
+            });
         }
     });
 
@@ -219,7 +244,7 @@ pub struct Denial {
     pub detail: String,
 }
 
-#[derive(Debug, Serialize, Clone, PartialEq)]
+#[derive(Debug, Serialize, Clone, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentResult {
     pub session_id: String,
@@ -232,6 +257,25 @@ pub struct AgentResult {
     pub input_tokens: u64,
     pub output_tokens: u64,
     pub is_error: bool,
+    /// Everything the run showed (as in the chat), to keep in the chat's history.
+    pub reply: String,
+}
+
+/// Terminal output without colour/cursor escape sequences (ESC [ … letter, ESC ] … BEL) or CRs.
+fn strip_ansi(s: &str) -> String {
+    let (mut out, mut it) = (String::new(), s.chars().peekable());
+    while let Some(c) = it.next() {
+        match c {
+            '\x1b' => match it.next() {
+                Some('[') => { for d in it.by_ref() { if d.is_ascii_alphabetic() || d == '~' { break; } } }
+                Some(']') => { for d in it.by_ref() { if d == '\x07' { break; } } }
+                _ => {}
+            },
+            '\r' => {}
+            _ => out.push(c),
+        }
+    }
+    out
 }
 
 /// What a person should see of one stream-json line: Claude's text, a short note per tool it
@@ -299,6 +343,7 @@ impl Tally {
                     input_tokens: u("input_tokens") + u("cache_creation_input_tokens") + u("cache_read_input_tokens"),
                     output_tokens: u("output_tokens"),
                     is_error: v.get("is_error").and_then(|x| x.as_bool()).unwrap_or(false),
+                    reply: String::new(),
                 })
             }
             _ => None,
@@ -308,6 +353,11 @@ impl Tally {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn strips_terminal_escapes() {
+        assert_eq!(strip_ansi("\x1b[1;32mhola\x1b[0m\r\n\x1b]0;title\x07fin"), "hola\nfin");
+    }
+
     #[test]
     fn shows_only_text_tools_and_errors() {
         assert_eq!(visible(r#"{"type":"system","subtype":"hook_started"}"#), None);

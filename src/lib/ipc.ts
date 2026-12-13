@@ -1,8 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import type {
-  ChatLine,
-  ChatProject,
+  PermissionMode,
   Library,
   LibraryAction,
   ProviderAccount,
@@ -111,11 +110,6 @@ export const ipc = {
       invoke<ConnectResult>("open_cli_login", { providerId }),
   },
 
-  chats: {
-    list: () => invoke<ChatProject[]>("chats_list"),
-    messages: (id: string) => invoke<ChatLine[]>("chat_messages", { id }),
-  },
-
   dialog: {
     /** Native folder picker; null when cancelled. */
     pickFolder: async (title: string) => {
@@ -159,6 +153,8 @@ export const ipc = {
       resume?: string;
       /** Claude Code: tools the user has just allowed. */
       allowedTools?: string[];
+      /** Claude Code: --permission-mode. */
+      permissionMode?: PermissionMode;
     }) => invoke<{ pty_id: string }>("start_agent_session", opts),
   },
 
@@ -192,6 +188,8 @@ export const ipc = {
 
   window: {
     finishSplash: () => invoke<void>("finish_splash"),
+    /** Brings the main window to the front (from the notch). */
+    showMain: () => invoke<void>("show_main"),
     replaySplash: () => invoke<void>("replay_splash"),
   },
 

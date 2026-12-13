@@ -13,4 +13,3 @@ pub mod usage;
 pub mod accounts;
 pub mod library;
 pub mod notch;
-pub mod chats;

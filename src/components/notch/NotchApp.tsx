@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { listen } from "@tauri-apps/api/event";
-import { ArrowUp, Loader2, ShieldAlert } from "lucide-react";
+import { emitTo, listen } from "@tauri-apps/api/event";
+import { sendTurn } from "@/lib/chat";
+import { ArrowUp, ExternalLink, Loader2, ShieldAlert } from "lucide-react";
 import { UsageBlock, useUsage } from "@/components/usage/UsageMeter";
 import { dbSessions, type DbSession } from "@/lib/db";
 import { ipc } from "@/lib/ipc";
@@ -33,26 +34,14 @@ function denialsOf(s: DbSession): AgentDenial[] {
 }
 
 /** Runs a prompt in an existing chat: Claude continues the same conversation. */
-async function send(s: DbSession, prompt: string, allowedTools?: string[]) {
-  await dbSessions.updateStatus(s.id, "running");
-  // Providers without a result event (Codex, Gemini) are done when their process exits.
-  const off = await listen(`agent:exit:${s.id}`, () => {
-    void dbSessions.markDone(s.id);
-    void off();
-  });
-  try {
-    await ipc.agents.start({
-      providerId: s.provider_id,
-      sessionId: s.id,
-      cwd: s.workspace_path ?? undefined,
-      prompt,
-      resume: s.provider_id === "claude-code" ? (s.agent_session_id ?? undefined) : undefined,
-      allowedTools,
-    });
-  } catch {
-    off();
-    await dbSessions.updateStatus(s.id, "error");
-  }
+/** Same turn logic as the app, so the notch's messages land in the chat's history too. */
+const send = (s: DbSession, prompt: string, allowedTools?: string[]) => sendTurn(s, prompt, { allowedTools });
+
+/** Shows the chat in the main window and folds the notch away. */
+async function openInApp(id: string) {
+  await emitTo("main", "nexo:open-chat", id);
+  await ipc.window.showMain();
+  await ipc.notch.expand(false);
 }
 
 const SPRING = { type: "spring", stiffness: 420, damping: 34, mass: 0.8 } as const;
@@ -249,7 +238,7 @@ function Chats({ sessions }: { sessions: DbSession[] }) {
   const [text, setText] = useState("");
   const s = sessions.find((x) => x.id === picked) ?? sessions[0];
 
-  if (!s) return <p className="text-xs text-muted pt-6 text-center">Aún no hay chats. Empieza uno en el espacio de trabajo.</p>;
+  if (!s) return <p className="text-xs text-muted pt-6 text-center">Aún no hay chats. Empieza uno en Nexo Unity.</p>;
 
   const busy = s.status === "running";
   const [tools, ...rest] = (s.summary ?? "").split("\n");
@@ -276,9 +265,17 @@ function Chats({ sessions }: { sessions: DbSession[] }) {
       </div>
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <p className="text-2xs text-muted">
-          {nameOf(s.provider_id)} · {busy ? "trabajando…" : s.status === "error" ? "terminó con error" : "último resultado"}
-        </p>
+        <div className="flex items-center gap-2">
+          <p className="text-2xs text-muted truncate">
+            {nameOf(s.provider_id)} · {busy ? "trabajando…" : s.status === "error" ? "terminó con error" : "último resultado"}
+          </p>
+          <button
+            onClick={() => void openInApp(s.id)}
+            className="ml-auto flex-shrink-0 flex items-center gap-1 h-6 px-2 rounded-full text-2xs text-chrome bg-white/[0.06] hover:bg-white/[0.12]"
+          >
+            <ExternalLink size={10} /> Abrir en la app
+          </button>
+        </div>
         <div className="flex-1 min-h-0 overflow-y-auto mt-1.5 pr-1">
           {hasTools && <p className="text-2xs text-silver mb-1.5">{tools}</p>}
           <p className="text-xs text-chrome leading-relaxed whitespace-pre-wrap select-text">

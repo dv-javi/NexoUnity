@@ -13,6 +13,11 @@ pub fn reveal_main(app: &AppHandle) {
 }
 
 #[tauri::command]
+pub fn show_main(app: AppHandle) {
+    reveal_main(&app);
+}
+
+#[tauri::command]
 pub fn finish_splash(app: AppHandle) {
     tracing::info!("finish_splash");
     reveal_main(&app);

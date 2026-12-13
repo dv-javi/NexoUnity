@@ -75,6 +75,28 @@ export const dbTasks = {
   },
 };
 
+export interface DbMessage {
+  id: string;
+  session_id: string;
+  role: "user" | "assistant";
+  content: string;
+  created_at: string;
+}
+
+/** A chat's messages: the prompts and the replies, oldest first. */
+export const dbMessages = {
+  list: async (sessionId: string): Promise<DbMessage[]> => {
+    const d = await db();
+    return d.select<DbMessage[]>("SELECT * FROM messages WHERE session_id = ? ORDER BY created_at, rowid", [sessionId]);
+  },
+  add: async (sessionId: string, role: DbMessage["role"], content: string): Promise<void> => {
+    const d = await db();
+    await d.execute("INSERT INTO messages (id, session_id, role, content) VALUES (?, ?, ?, ?)", [
+      crypto.randomUUID(), sessionId, role, content,
+    ]);
+  },
+};
+
 export const dbSessions = {
   list: async (limit = 50): Promise<DbSession[]> => {
     const d = await db();
@@ -118,6 +140,7 @@ export const dbSessions = {
 
   delete: async (id: string): Promise<void> => {
     const d = await db();
+    await d.execute("DELETE FROM messages WHERE session_id = ?", [id]); // foreign keys are off
     await d.execute("DELETE FROM sessions WHERE id = ?", [id]);
   },
 
