@@ -4,11 +4,23 @@
 
 ## Instalar (usuarios)
 
+**En un paso**, desde Terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dv-javi/NexoUnity/main/install.sh | bash
+```
+
+El script ([`install.sh`](install.sh)) descarga la última versión para tu Mac, comprueba su SHA-256
+con el `SHA256SUMS.txt` de la release, la instala en Aplicaciones y la abre. Así no aparece el aviso
+de macOS para apps sin notarizar.
+
+**O a mano:**
+
 1. Descarga el `.dmg` de la [última release](https://github.com/dv-javi/NexoUnity/releases/latest):
-   `aarch64` para Mac con Apple Silicon (M1–M4), `x64` para Mac Intel.
+   `aarch64` para Mac con Apple Silicon, `x64` para Mac Intel.
 2. Arrastra **Nexo Unity** a Aplicaciones.
-3. La primera vez: clic derecho sobre la app → **Abrir** → **Abrir**
-   (la app aún no está notarizada por Apple; macOS lo pide solo una vez).
+3. Si la primera vez macOS no la deja abrir: Ajustes del Sistema → Privacidad y seguridad →
+   **Abrir igualmente** (la app aún no está notarizada por Apple; solo pasa una vez).
 
 Cada usuario de macOS tiene sus propios datos (base de datos en su carpeta de soporte de la app)
 y sus propias credenciales (Llavero). Las actualizaciones llegan solas: la app avisa al arrancar

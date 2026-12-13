@@ -54,7 +54,34 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: "Nexo Unity v__VERSION__"
-          releaseBody: "Descarga el .dmg para tu Mac (aarch64 = Apple Silicon, x64 = Intel). Las instalaciones existentes se actualizan solas."
+          releaseBody: |
+            **Instalar en un paso** (Terminal): descarga, verifica y abre Nexo Unity sin el aviso de macOS.
+
+            ```bash
+            curl -fsSL https://raw.githubusercontent.com/dv-javi/NexoUnity/main/install.sh | bash
+            ```
+
+            **O a mano:** descarga el `.dmg` de tu Mac (`aarch64` = Apple Silicon, `x64` = Intel) y arrastra la app a Aplicaciones.
+            Si la primera vez macOS no la deja abrir: Ajustes del Sistema → Privacidad y seguridad → **Abrir igualmente**.
+
+            Las instalaciones existentes se actualizan solas. `SHA256SUMS.txt` tiene las sumas de cada `.dmg`.
           releaseDraft: false
           prerelease: false
           args: --target ${{ matrix.target }}
+
+  # SHA-256 of every .dmg, which install.sh checks before installing.
+  checksums:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish SHA256SUMS.txt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir dl && cd dl
+          gh release download "$TAG" --repo "$REPO" --pattern "*.dmg"
+          sha256sum *.dmg > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release upload "$TAG" SHA256SUMS.txt --repo "$REPO" --clobber
