@@ -37,6 +37,18 @@ Requiere el secreto del repo `TAURI_SIGNING_PRIVATE_KEY` (contenido de `.secrets
 la clave no tiene contraseña, así que `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` no hace falta). Guarda una copia de esa clave: sin ella no se
 pueden firmar actualizaciones y los usuarios dejarían de recibirlas.
 
+### Firma estable (para que macOS no vuelva a pedir la contraseña del Llavero)
+
+Las releases se firman con un certificado propio y fijo (`Nexo Unity Self-Signed`), así macOS reconoce
+la app por su certificado y no por la huella de cada versión: "Permitir siempre" se mantiene tras
+cada actualización. El certificado está en `.secrets/` (no se sube). Secretos del repo:
+
+- `NEXO_SIGNING_P12`: contenido de `.secrets/nexo-signing.p12.base64`
+- `NEXO_SIGNING_P12_PASSWORD`: contenido de `.secrets/nexo-signing.password`
+
+Sin ellos la release se firma ad hoc, como antes. Guarda una copia del certificado: si cambia,
+macOS volverá a preguntar una vez.
+
 ## Tech Stack
 
 | Layer | Technology |

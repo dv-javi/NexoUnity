@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import type {
   Library,
   LibraryAction,
@@ -106,6 +107,14 @@ export const ipc = {
     accounts: () => invoke<ProviderAccount[]>("list_accounts"),
     openCliLogin: (providerId: string) =>
       invoke<ConnectResult>("open_cli_login", { providerId }),
+  },
+
+  dialog: {
+    /** Native folder picker; null when cancelled. */
+    pickFolder: async (title: string) => {
+      const picked = await openDialog({ directory: true, multiple: false, title });
+      return typeof picked === "string" ? picked : null;
+    },
   },
 
   notch: {

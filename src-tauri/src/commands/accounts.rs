@@ -123,10 +123,12 @@ pub async fn list_accounts(app: tauri::AppHandle) -> Vec<Account> {
             if let Some(email) = signed_in(provider, dir.as_deref()).await {
                 let codex_home = dir.clone().unwrap_or_else(|| home().join(".codex"));
                 let plan = (provider == "codex").then(|| codex_plan(&codex_home)).flatten();
-                let mut usage = (provider == "codex").then(|| super::usage::codex_usage_at(&codex_home)).flatten();
+                let live = if provider == "codex" { super::usage::codex_live(&codex_home).await } else { None };
+                let fresh = live.is_some();
+                let mut usage = live.or_else(|| (provider == "codex").then(|| super::usage::codex_usage_at(&codex_home)).flatten());
                 if let (Some(u), Some(p)) = (usage.as_mut(), &plan) {
                     // The log is a snapshot from the last Codex run; limits from another plan no longer apply.
-                    if u.plan.as_deref().is_some_and(|lp| !lp.eq_ignore_ascii_case(p)) {
+                    if !fresh && u.plan.as_deref().is_some_and(|lp| !lp.eq_ignore_ascii_case(p)) {
                         u.windows.clear();
                     }
                     u.plan = Some(p.clone());

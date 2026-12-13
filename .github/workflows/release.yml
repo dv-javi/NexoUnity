@@ -20,6 +20,9 @@ jobs:
           - target: aarch64-apple-darwin # Apple Silicon
           - target: x86_64-apple-darwin  # Intel
     runs-on: macos-latest
+    env:
+      # Set once the repo has the stable signing certificate (see README → Firma estable).
+      HAS_SIGNING_CERT: ${{ secrets.NEXO_SIGNING_P12 != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -45,6 +48,27 @@ jobs:
       # Ad-hoc signed apps are killed at launch if they carry restricted entitlements.
       - name: Guard entitlements
         run: "! grep -q keychain-access-groups src-tauri/entitlements.plist"
+
+      # Same self-signed certificate on every release: macOS then recognises the app by
+      # certificate, not by the hash of each build, so "Always Allow" in the Keychain survives
+      # updates. Without the secret the build stays ad-hoc signed, as before.
+      - name: Import stable signing certificate
+        if: env.HAS_SIGNING_CERT == 'true'
+        env:
+          NEXO_SIGNING_P12: ${{ secrets.NEXO_SIGNING_P12 }}
+          NEXO_SIGNING_P12_PASSWORD: ${{ secrets.NEXO_SIGNING_P12_PASSWORD }}
+        run: |
+          KC="$RUNNER_TEMP/nexo-signing.keychain-db"
+          KP="$(openssl rand -hex 16)"
+          echo "$NEXO_SIGNING_P12" | base64 --decode > "$RUNNER_TEMP/nexo-signing.p12"
+          security create-keychain -p "$KP" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KP" "$KC"
+          security import "$RUNNER_TEMP/nexo-signing.p12" -k "$KC" -P "$NEXO_SIGNING_P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KP" "$KC" > /dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/nexo-signing.p12"
+          echo "APPLE_SIGNING_IDENTITY=Nexo Unity Self-Signed" >> "$GITHUB_ENV"
 
       - uses: tauri-apps/tauri-action@v0
         env:

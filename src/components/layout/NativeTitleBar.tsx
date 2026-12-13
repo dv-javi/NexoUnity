@@ -6,7 +6,6 @@ import { UsageMeter } from "@/components/usage/UsageMeter";
 import { useCallback } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { PanelLeft, PanelLeftClose } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { useAppStore, getActiveModule } from "@/stores/app";
 import type { NavSection } from "@/types";
 
@@ -54,12 +53,14 @@ export function NativeTitleBar() {
             {contextPanelOpen ? <PanelLeftClose size={14} /> : <PanelLeft size={14} />}
           </button>
         )}
-        <div className={cn("flex items-center gap-2 pointer-events-none", !panelToggleVisible && "ml-2")}>
-          <img src="/assets/nexo-n-mark.png" alt="" className="w-4 h-4 object-contain opacity-80" draggable={false} />
-          <span className="text-xs font-medium text-white/70">Nexo Unity</span>
-          <span className="text-xs text-white/20">/</span>
-          <span className="text-xs text-white/45">{SECTION_TITLES[activeSection]}</span>
-        </div>
+      </div>
+
+      {/* Centred like a native macOS title, independent of what sits on either side. */}
+      <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center gap-2 pointer-events-none">
+        <img src="/assets/nexo-n-mark.png" alt="" className="w-4 h-4 object-contain opacity-80" draggable={false} />
+        <span className="text-xs font-medium text-white/70 leading-none">Nexo Unity</span>
+        <span className="text-xs text-white/20 leading-none">/</span>
+        <span className="text-xs text-white/45 leading-none">{SECTION_TITLES[activeSection]}</span>
       </div>
 
       <div data-no-drag className="flex items-center gap-2 pr-3 ml-auto flex-shrink-0">

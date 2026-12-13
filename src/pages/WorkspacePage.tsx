@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -44,14 +43,10 @@ export function WorkspacePage() {
 
   const openFolder = useCallback(async () => {
     try {
-      const path = await invoke<string | null>("plugin:dialog|open", {
-        directory: true,
-        multiple: false,
-        title: "Open Workspace",
-      });
+      const path = await ipc.dialog.pickFolder("Abrir carpeta del proyecto");
       if (path) setWorkspacePath(path);
-    } catch {
-      // dialog cancelled or unavailable — ignore
+    } catch (e) {
+      console.error("No se pudo abrir el selector de carpetas", e);
     }
   }, []);
 

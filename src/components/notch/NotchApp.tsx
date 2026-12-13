@@ -3,12 +3,13 @@ import { AnimatePresence, motion } from "motion/react";
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
-import { ArrowUp, Loader2, ShieldAlert, Sparkles } from "lucide-react";
+import { ArrowUp, Loader2, ShieldAlert } from "lucide-react";
 import { UsageBlock, useUsage } from "@/components/usage/UsageMeter";
 import { dbSessions, type DbSession } from "@/lib/db";
 import { ipc } from "@/lib/ipc";
 import { cn, formatTokens } from "@/lib/utils";
 import type { AgentDenial } from "@/types";
+import { NotchPet, PetSprite } from "@/components/notch/NotchPet";
 
 const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
 const PROVIDER_NAMES: Record<string, string> = { "claude-code": "Claude", codex: "ChatGPT", "gemini-cli": "Gemini" };
@@ -124,7 +125,13 @@ function Notch() {
               className="flex flex-col px-4 pt-2 pb-3"
               style={{ width: PANEL.width, height: PANEL.height }}
             >
-              <div className="flex items-center gap-4 h-7 flex-shrink-0">
+              <div className="flex items-center gap-2 h-7 flex-shrink-0">
+                {/* the pet leaps up from the pill (shared layoutId) and waves hello */}
+                <motion.span layoutId="notch-pet" transition={SPRING} className="flex">
+                  <motion.span initial={{ rotate: 0 }} animate={{ rotate: [0, -14, 10, -6, 0] }} transition={{ delay: 0.25, duration: 0.6 }} className="flex">
+                    <PetSprite walking={false} mood={pending ? "alert" : running ? "busy" : "idle"} size={18} />
+                  </motion.span>
+                </motion.span>
                 <span className="text-xs text-muted">Nexo Unity</span>
                 <div className="flex gap-1 ml-auto">
                   {(["chats", "usage"] as const).map((t) => (
@@ -159,18 +166,17 @@ function Notch() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0, transition: { duration: 0.06 } }}
-              className="flex items-center justify-between px-3.5"
+              className="relative flex items-center justify-between px-3.5"
               style={{ width: PILL.width, height: PILL.height }}
               title="Nexo Unity"
             >
+              <NotchPet width={PILL.width} mood={pending ? "alert" : running ? "busy" : "idle"} />
               <span className="w-12 flex items-center">
                 {pending ? (
                   <ShieldAlert size={14} className="text-amber-400 animate-pulse" />
                 ) : running ? (
                   <Loader2 size={13} className="text-silver animate-spin" />
-                ) : (
-                  <Sparkles size={13} className="text-silver" />
-                )}
+                ) : null}
               </span>
               <span className="w-12 flex items-center justify-end gap-1.5">
                 {top && (

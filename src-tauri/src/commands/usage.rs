@@ -124,9 +124,12 @@ fn chrono_like_parse(t: &str) -> Option<i64> {
     Some(days * 86400 + h * 3600 + mi * 60 + s)
 }
 
-fn codex_usage() -> Option<ProviderUsage> {
+async fn codex_usage() -> Option<ProviderUsage> {
     let home = std::env::var("HOME").ok()?;
     let codex_home = Path::new(&home).join(".codex");
+    if let Some(u) = codex_live(&codex_home).await {
+        return Some(u);
+    }
     let mut u = codex_usage_at(&codex_home)?;
     if let Some(p) = super::accounts::codex_plan(&codex_home) {
         if u.plan.as_deref().is_some_and(|lp| !lp.eq_ignore_ascii_case(&p)) {
@@ -138,6 +141,54 @@ fn codex_usage() -> Option<ProviderUsage> {
 }
 
 /// Usage for one Codex home (the default ~/.codex or an extra account's CODEX_HOME).
+/// Live limits from ChatGPT, fetched the way Codex's own `/status` does (GET /wham/usage with the
+/// sign-in in CODEX_HOME/auth.json). `None` when there is no sign-in or its token has expired;
+/// the token goes only to chatgpt.com.
+pub async fn codex_live(codex_home: &Path) -> Option<ProviderUsage> {
+    let auth: Value = serde_json::from_str(&tokio::fs::read_to_string(codex_home.join("auth.json")).await.ok()?).ok()?;
+    let tokens = auth.get("tokens")?;
+    let mut req = reqwest::Client::new()
+        .get("https://chatgpt.com/backend-api/wham/usage")
+        .bearer_auth(tokens.get("access_token")?.as_str()?)
+        .header(reqwest::header::USER_AGENT, "codex-cli")
+        .timeout(std::time::Duration::from_secs(8));
+    if let Some(account) = tokens.get("account_id").and_then(Value::as_str) {
+        req = req.header("chatgpt-account-id", account);
+    }
+    let resp = req.send().await.ok()?;
+    if !resp.status().is_success() {
+        tracing::debug!(status = %resp.status(), "chatgpt usage unavailable");
+        return None;
+    }
+    codex_from_live(&resp.json().await.ok()?, now())
+}
+
+/// `{plan_type, rate_limit: {primary_window, secondary_window}}`, each window
+/// `{used_percent, limit_window_seconds, reset_at}`.
+fn codex_from_live(v: &Value, now: i64) -> Option<ProviderUsage> {
+    let rl = v.get("rate_limit")?;
+    let windows: Vec<_> = ["primary_window", "secondary_window"]
+        .iter()
+        .filter_map(|k| {
+            let w = rl.get(*k)?;
+            let as_log = serde_json::json!({
+                "used_percent": w.get("used_percent")?,
+                "window_minutes": w.get("limit_window_seconds").and_then(Value::as_i64).map(|s| s / 60),
+                "resets_at": w.get("reset_at"),
+            });
+            codex_window(&as_log, now)
+        })
+        .collect();
+    if windows.is_empty() {
+        return None;
+    }
+    let plan = v.get("plan_type").and_then(Value::as_str).map(|p| {
+        let mut c = p.chars();
+        c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+    });
+    Some(ProviderUsage { provider_id: "codex".into(), name: "ChatGPT".into(), plan, windows, spend: None, as_of: Some(now) })
+}
+
 pub fn codex_usage_at(codex_home: &Path) -> Option<ProviderUsage> {
     let file = newest_jsonl(&codex_home.join("sessions"))?;
     codex_from_log(&std::fs::read_to_string(file).ok()?, now())
@@ -177,11 +228,24 @@ async fn openrouter_usage() -> Option<ProviderUsage> {
 
 /// Claude Code keeps its sign-in in the Keychain ("Claude Code-credentials"); macOS asks the
 /// user before Nexo can read it. The token is only sent to Anthropic, never to the UI.
+/// Claude Code's Keychain item, read once per run: every read can make macOS ask for the
+/// password, and usage refreshes every minute. Kept in memory only; dropped when Anthropic
+/// rejects it (Claude Code refreshed its token), so the next refresh reads the new one.
+static CLAUDE_CREDS: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
 async fn claude_usage() -> Option<ProviderUsage> {
-    let user = std::env::var("USER").ok()?;
-    let raw = tokio::task::spawn_blocking(move || keyring::Entry::new("Claude Code-credentials", &user).ok()?.get_password().ok())
-        .await
-        .ok()??;
+    let cached = CLAUDE_CREDS.lock().ok()?.clone();
+    let raw = match cached {
+        Some(raw) => raw,
+        None => {
+            let user = std::env::var("USER").ok()?;
+            let raw = tokio::task::spawn_blocking(move || keyring::Entry::new("Claude Code-credentials", &user).ok()?.get_password().ok())
+                .await
+                .ok()??;
+            *CLAUDE_CREDS.lock().ok()? = Some(raw.clone());
+            raw
+        }
+    };
     let creds: Value = serde_json::from_str(&raw).ok()?;
     let oauth = creds.get("claudeAiOauth")?;
     let token = oauth.get("accessToken")?.as_str()?;
@@ -195,6 +259,9 @@ async fn claude_usage() -> Option<ProviderUsage> {
         .ok()?;
     if !resp.status().is_success() {
         tracing::debug!(status = %resp.status(), "claude usage unavailable");
+        if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
+            *CLAUDE_CREDS.lock().ok()? = None;
+        }
         return None;
     }
     let v: Value = resp.json().await.ok()?;
@@ -231,14 +298,23 @@ fn claude_from_json(v: &Value, plan: Option<&str>) -> Option<ProviderUsage> {
 
 #[tauri::command]
 pub async fn provider_usage() -> Vec<ProviderUsage> {
-    let codex = tokio::task::spawn_blocking(codex_usage).await.ok().flatten();
-    let (claude, openrouter) = tokio::join!(claude_usage(), openrouter_usage());
+    let (claude, codex, openrouter) = tokio::join!(claude_usage(), codex_usage(), openrouter_usage());
     claude.into_iter().chain(codex).chain(openrouter).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_live_chatgpt_limits() {
+        let v: Value = serde_json::from_str(r#"{"plan_type":"plus","rate_limit":{"primary_window":{"used_percent":42,"limit_window_seconds":18000,"reset_at":2000000000},"secondary_window":{"used_percent":7,"limit_window_seconds":604800,"reset_at":1000}}}"#).unwrap();
+        let u = codex_from_live(&v, 1500).unwrap();
+        assert_eq!(u.plan.as_deref(), Some("Plus"));
+        assert_eq!((u.windows[0].label.as_str(), u.windows[0].used_percent), ("Límite de 5 horas", 42.0));
+        assert_eq!((u.windows[1].label.as_str(), u.windows[1].used_percent), ("Semanal", 0.0)); // already reset
+        assert!(codex_from_live(&serde_json::json!({"plan_type":"plus"}), 0).is_none());
+    }
 
     #[test]
     fn reads_claude_usage_windows() {

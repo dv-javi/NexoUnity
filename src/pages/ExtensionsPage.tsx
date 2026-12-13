@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Search, Loader2, Plus, Trash2, Sparkles, Puzzle, Store, Wand2, RefreshCw, AlertCircle } from "lucide-react";
+import { Search, Loader2, Plus, Trash2, Sparkles, Puzzle, Store, Wand2, RefreshCw, AlertCircle, Star } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { TerminalPanel } from "@/components/terminal/TerminalPanel";
 import { ipc } from "@/lib/ipc";
@@ -101,7 +101,7 @@ export function ExtensionsPage() {
                 query={query.toLowerCase()}
               />
             ) : (
-              <SkillsView skills={data.skills} query={query.toLowerCase()} onInstall={() => toTerminal("npx skills add ")} />
+              <SkillsView skills={data.skills} query={query.toLowerCase()} onInstall={(repo) => toTerminal(`npx skills add ${repo ?? ""}`)} />
             )}
           </div>
         </ScrollArea>
@@ -133,12 +133,33 @@ function useLibraryAction() {
 
 // ── Plugins ────────────────────────────────────────────────────────────────
 
+/** Hand-picked starting points, shown first with the reason. Names from claude-plugins-official. */
+const RECOMMENDED: Record<string, string> = {
+  "superpowers": "Planifica, depura y revisa con método",
+  "frontend-design": "Interfaces con diseño cuidado",
+  "code-review": "Revisa tus cambios antes de subirlos",
+  "commit-commands": "Commits y PRs en un paso",
+  "context7": "Documentación actual de cualquier librería",
+  "github": "Issues y pull requests sin salir del chat",
+  "playwright": "Prueba tu web en un navegador real",
+  "security-guidance": "Avisa de fallos de seguridad al editar",
+  "typescript-lsp": "Errores de TypeScript al momento",
+  "code-modernization": "Mod: moderniza código antiguo paso a paso",
+};
+
+const RECOMMENDED_SKILLS = [
+  { repo: "anthropics/skills", hint: "Las skills oficiales de Anthropic: documentos, PDF, hojas de cálculo" },
+  { repo: "vercel-labs/agent-skills", hint: "Buenas prácticas de React, Next.js y despliegue" },
+  { repo: "obra/superpowers", hint: "TDD, depuración sistemática y planes de trabajo" },
+];
+
 function PluginsView({ plugins, marketplaces, query, mods }: { plugins: LibraryPlugin[]; marketplaces: string[]; query: string; mods: boolean }) {
   const act = useLibraryAction();
   const [source, setSource] = useState("");
   const shown = plugins.filter((p) => !query || `${p.name} ${p.description} ${p.category ?? ""}`.toLowerCase().includes(query));
   const installed = shown.filter((p) => p.installed);
-  const available = shown.filter((p) => !p.installed);
+  const recommended = shown.filter((p) => !p.installed && p.name in RECOMMENDED);
+  const available = shown.filter((p) => !p.installed && !(p.name in RECOMMENDED));
   const busyId = act.isPending ? act.variables?.target : undefined;
 
   const grid = (list: LibraryPlugin[]) => (
@@ -153,6 +174,11 @@ function PluginsView({ plugins, marketplaces, query, mods }: { plugins: LibraryP
                 {p.version && <span className="text-[10px] text-muted">v{p.version}</span>}
               </div>
               <p className="text-2xs text-muted truncate">{p.marketplace}{p.category ? ` · ${p.category}` : ""}</p>
+              {RECOMMENDED[p.name] && (
+                <span className="inline-flex items-center gap-1 mt-1.5 px-1.5 py-0.5 rounded-md bg-amber-400/10 text-amber-300 text-[10px]">
+                  <Star size={9} className="fill-current" /> Recomendado
+                </span>
+              )}
             </div>
             {p.installed && (
               <button
@@ -165,7 +191,7 @@ function PluginsView({ plugins, marketplaces, query, mods }: { plugins: LibraryP
               </button>
             )}
           </div>
-          <p className="text-xs text-muted mt-3 line-clamp-2 flex-1">{p.description || "Sin descripción."}</p>
+          <p className="text-xs text-muted mt-3 line-clamp-2 flex-1">{(!p.installed && RECOMMENDED[p.name]) || p.description || "Sin descripción."}</p>
           <div className="flex items-center gap-2 mt-4">
             {p.installed ? (
               <button
@@ -205,6 +231,12 @@ function PluginsView({ plugins, marketplaces, query, mods }: { plugins: LibraryP
           {grid(installed)}
         </section>
       )}
+      {recommended.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-2xs uppercase tracking-wider text-amber-300/80 flex items-center gap-1.5"><Star size={11} /> Recomendados para empezar · {recommended.length}</h2>
+          {grid(recommended)}
+        </section>
+      )}
       <section className="space-y-3">
         <h2 className="text-2xs uppercase tracking-wider text-muted">Disponibles · {available.length}</h2>
         {available.length ? grid(available) : <p className="text-xs text-muted">No hay más {mods ? "mods" : "plugins"} en tus marketplaces.</p>}
@@ -240,18 +272,36 @@ function PluginsView({ plugins, marketplaces, query, mods }: { plugins: LibraryP
 
 // ── Skills ─────────────────────────────────────────────────────────────────
 
-function SkillsView({ skills, query, onInstall }: { skills: LibrarySkill[]; query: string; onInstall: () => void }) {
+function SkillsView({ skills, query, onInstall }: { skills: LibrarySkill[]; query: string; onInstall: (repo?: string) => void }) {
   const act = useLibraryAction();
   const shown = skills.filter((s) => !query || `${s.name} ${s.description}`.toLowerCase().includes(query));
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-4">
         <p className="text-xs text-muted">Tus skills están en ~/.claude/skills; las de los plugins vienen con cada plugin.</p>
-        <button onClick={onInstall} className="h-8 px-4 rounded-full text-xs font-medium bg-[#F2F2F2] text-black flex items-center gap-1.5 flex-shrink-0">
+        <button onClick={() => onInstall()} className="h-8 px-4 rounded-full text-xs font-medium bg-[#F2F2F2] text-black flex items-center gap-1.5 flex-shrink-0">
           <Plus size={11} /> Añadir skill
         </button>
       </div>
       {act.error && <Notice>{act.error}</Notice>}
+      {!query && (
+        <section className="space-y-3">
+          <h2 className="text-2xs uppercase tracking-wider text-amber-300/80 flex items-center gap-1.5"><Star size={11} /> Recomendadas</h2>
+          <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))" }}>
+            {RECOMMENDED_SKILLS.map((r) => (
+              <div key={r.repo} className="flex items-center gap-3 rounded-2xl border border-amber-300/15 bg-amber-300/[0.03] p-4">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-platinum truncate">{r.repo}</p>
+                  <p className="text-xs text-muted mt-1 line-clamp-2">{r.hint}</p>
+                </div>
+                <button onClick={() => onInstall(r.repo)} className="h-8 px-3 rounded-full text-xs font-medium bg-[#F2F2F2] text-black flex items-center gap-1.5 flex-shrink-0">
+                  <Plus size={11} /> Añadir
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))" }}>
         {shown.map((s) => (
           <div key={`${s.source}/${s.name}`} className="group rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4">

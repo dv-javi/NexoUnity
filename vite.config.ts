@@ -6,6 +6,8 @@ const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig(async () => ({
   plugins: [react()],
+  // Pre-bundle Tauri plugins so a first import never re-optimizes mid-load (two Reacts → hooks crash).
+  optimizeDeps: { include: ["@tauri-apps/plugin-dialog"] },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
