@@ -169,14 +169,18 @@ pub async fn start_agent_session(
                         pending.push_str(&data);
                         while let Some(i) = pending.find('\n') {
                             let line: String = pending.drain(..=i).collect();
+                            if let Some(text) = visible(&line) {
+                                let _ = app_clone.emit(&format!("agent:data:{emit_id}"), text);
+                            }
                             if let Some(mut r) = tally.line(&line) {
                                 r.session_id = emit_id.clone();
                                 r.provider_id = result_provider.clone();
                                 let _ = app_clone.emit("agent:result", r);
                             }
                         }
+                    } else {
+                        let _ = app_clone.emit(&format!("agent:data:{emit_id}"), data);
                     }
-                    let _ = app_clone.emit(&format!("agent:data:{emit_id}"), data);
                 }
                 Err(_) => break,
             }
@@ -228,6 +232,28 @@ pub struct AgentResult {
     pub input_tokens: u64,
     pub output_tokens: u64,
     pub is_error: bool,
+}
+
+/// What a person should see of one stream-json line: Claude's text, a short note per tool it
+/// uses, or the error it ended with. Hooks, init, usage and tool results stay hidden.
+fn visible(line: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(line.trim()).ok()?;
+    match v.get("type")?.as_str()? {
+        "assistant" => {
+            let parts: Vec<String> = v.pointer("/message/content")?.as_array()?.iter().filter_map(|c| {
+                match c.get("type")?.as_str()? {
+                    "text" => Some(c.get("text")?.as_str()?.to_string()),
+                    "tool_use" => Some(format!("› {}", c.get("name")?.as_str()?)),
+                    _ => None,
+                }
+            }).collect();
+            (!parts.is_empty()).then(|| format!("{}\n\n", parts.join("\n\n")))
+        }
+        "result" if v.get("is_error").and_then(|e| e.as_bool()) == Some(true) => {
+            Some(format!("Error: {}\n", v.get("result").and_then(|r| r.as_str()).unwrap_or("el agente terminó con un error")))
+        }
+        _ => None,
+    }
 }
 
 /// Counts the tools a run used and turns its final `result` event into an AgentResult.
@@ -282,6 +308,18 @@ impl Tally {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn shows_only_text_tools_and_errors() {
+        assert_eq!(visible(r#"{"type":"system","subtype":"hook_started"}"#), None);
+        assert_eq!(
+            visible(r#"{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"x"},{"type":"text","text":"Hecho."},{"type":"tool_use","name":"Bash"}]}}"#).as_deref(),
+            Some("Hecho.\n\n› Bash\n\n")
+        );
+        assert_eq!(visible(r#"{"type":"user","message":{"content":[{"type":"tool_result"}]}}"#), None);
+        assert_eq!(visible(r#"{"type":"result","is_error":false,"result":"ok"}"#), None);
+        assert!(visible(r#"{"type":"result","is_error":true,"result":"sin saldo"}"#).unwrap().contains("sin saldo"));
+    }
+
     use super::*;
 
     #[test]

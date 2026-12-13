@@ -117,6 +117,9 @@ export function WorkspacePage() {
     const unlistenResult = await listen<AgentResult>("agent:result", (ev) => {
       if (ev.payload.sessionId !== sessionId) return;
       if (ev.payload.agentSessionId) setAgentId(ev.payload.agentSessionId);
+      // The reply is complete here; the process may linger a moment before it exits.
+      setMessages((prev) => prev.map((m) => (m.id === assistantMsg.id ? { ...m, streaming: false } : m)));
+      setIsRunning(false);
       unlistenResult();
     });
 
@@ -363,7 +366,7 @@ function ChatBubble({ message: m }: { message: ChatMessage }) {
   return (
     <div className={cn("flex", isUser ? "justify-end" : "justify-start")}>
       <div
-        className="max-w-[80%] px-3.5 py-2.5 rounded-lg text-sm leading-relaxed select-text"
+        className="max-w-[80%] min-w-0 px-3.5 py-2.5 rounded-lg text-sm leading-relaxed select-text whitespace-pre-wrap [overflow-wrap:anywhere]"
         style={
           isUser
             ? {

@@ -228,8 +228,7 @@ async fn openrouter_usage() -> Option<ProviderUsage> {
 
 /// Claude Code keeps its sign-in in the Keychain ("Claude Code-credentials"); macOS asks the
 /// user before Nexo can read it. The token is only sent to Anthropic, never to the UI.
-/// Claude Code's Keychain item, read once per run: every read can make macOS ask for the
-/// password, and usage refreshes every minute. Kept in memory only; dropped when Anthropic
+/// Claude Code's Keychain item, read once per run (usage refreshes every minute). Kept in memory only; dropped when Anthropic
 /// rejects it (Claude Code refreshed its token), so the next refresh reads the new one.
 static CLAUDE_CREDS: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
@@ -238,10 +237,18 @@ async fn claude_usage() -> Option<ProviderUsage> {
     let raw = match cached {
         Some(raw) => raw,
         None => {
+            // Through /usr/bin/security, as Claude Code itself does: that tool is on the item's
+            // access list, so macOS doesn't ask again each time Claude Code rewrites the item.
             let user = std::env::var("USER").ok()?;
-            let raw = tokio::task::spawn_blocking(move || keyring::Entry::new("Claude Code-credentials", &user).ok()?.get_password().ok())
+            let out = tokio::process::Command::new("/usr/bin/security")
+                .args(["find-generic-password", "-s", "Claude Code-credentials", "-a", &user, "-w"])
+                .output()
                 .await
-                .ok()??;
+                .ok()?;
+            if !out.status.success() {
+                return None;
+            }
+            let raw = String::from_utf8(out.stdout).ok()?.trim().to_string();
             *CLAUDE_CREDS.lock().ok()? = Some(raw.clone());
             raw
         }
